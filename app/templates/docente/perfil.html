@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Mi Perfil - Docente ESCOM{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1><i class="bi bi-person-badge me-2" style="color:#E87722"></i>Mi Perfil Docente</h1>
+  <div class="subtitle">Control de Ingreso · IU CEDOC-ESCOM</div>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+
+    <!-- ID Card estilo imagen de referencia (azul para docentes) -->
+    <div class="card shadow-lg mb-4" style="border-radius:16px;overflow:hidden;border:none">
+      <!-- Header navy -->
+      <div class="d-flex align-items-center justify-content-between px-3 py-2"
+           style="background:linear-gradient(135deg,#0d1f4e,#1a3a7a)">
+        <div class="rounded-circle d-flex align-items-center justify-content-center"
+             style="width:40px;height:40px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4)">
+          <span class="text-white fw-bold small">IU</span>
+        </div>
+        <div class="text-center text-white">
+          <div class="fw-bold small">Control de Ingreso</div>
+          <div style="font-size:.7rem;opacity:.9">Alumnos y Profesores</div>
+          <div style="font-size:.65rem;opacity:.8">IU CEDOC - ESCOM</div>
+        </div>
+        <div class="rounded-circle d-flex align-items-center justify-content-center"
+             style="width:40px;height:40px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4)">
+          <i class="bi bi-shield-fill text-white small"></i>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="card-body p-3">
+        <div class="d-flex gap-3">
+          <!-- Foto -->
+          <div class="flex-shrink-0">
+            <div class="rounded-3 overflow-hidden d-flex align-items-center justify-content-center"
+                 style="width:90px;height:110px;background:#e8eef8;border:2px solid #0d1f4e">
+              {% if docente.foto_url %}
+                <img src="{{ docente.foto_url }}" style="width:100%;height:100%;object-fit:cover">
+              {% else %}
+                <i class="bi bi-person fs-1" style="color:#0d1f4e"></i>
+              {% endif %}
+            </div>
+            <div class="text-center small text-muted mt-1">Foto</div>
+          </div>
+
+          <!-- Info -->
+          <div class="flex-grow-1">
+            <div class="fw-bold" style="font-size:1.05rem;color:#0d1f4e">
+              {% if docente.grado_militar %}{{ docente.grado_militar }} {% endif %}{{ docente.nombre_completo }}
+            </div>
+            <hr class="my-1" style="border-color:#0d1f4e">
+            <div class="small text-uppercase fw-bold mb-0" style="color:#0d1f4e;font-size:.6rem">Nº de Documento</div>
+            <div class="fw-medium small">{{ docente.cedula }}</div>
+            <div class="small text-uppercase fw-bold mt-1 mb-0" style="color:#0d1f4e;font-size:.6rem">Programa / Área</div>
+            <div class="small">{{ docente.area or 'No especificado' }}</div>
+            <div class="d-flex gap-3 mt-1">
+              <div>
+                <div class="text-uppercase fw-bold" style="color:#0d1f4e;font-size:.6rem">Vinculación</div>
+                <div class="small">Docente</div>
+              </div>
+              <div>
+                <div class="text-uppercase fw-bold" style="color:#0d1f4e;font-size:.6rem">Celular</div>
+                <div class="small">{{ docente.celular or '—' }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-2 pt-2"
+             style="border-top:1px dashed #0d1f4e">
+          <small class="text-muted">ID: DOC-{{ '%04d' % docente.id }}</small>
+          <span class="badge rounded-pill" style="background:#fff;color:#0d1f4e;border:1px solid #0d1f4e">Profesor</span>
+          <small class="text-muted">Vence: Dic 2025</small>
+        </div>
+      </div>
+
+      <!-- Footer navy -->
+      <div class="d-flex justify-content-between align-items-center px-3 py-2"
+           style="background:#0d1f4e">
+        <div class="text-white small">
+          <div style="font-size:.7rem">Escuela de Comunicaciones</div>
+          <div style="font-size:.7rem">Militares - ESCOM</div>
+        </div>
+        <span class="badge rounded-pill px-3 py-1"
+              style="background:{% if docente.estado == 'Activo' %}#1a6fd4{% else %}#6c757d{% endif %}">
+          {{ docente.estado }}
+        </span>
+      </div>
+    </div>
+
+    <!-- Info adicional -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="fw-semibold mb-3" style="color:#0d1f4e">
+          <i class="bi bi-envelope me-2" style="color:#E87722"></i>Datos de contacto
+        </h6>
+        <div class="row g-2 small">
+          <div class="col-6">
+            <div class="text-muted">Correo institucional</div>
+            <div class="fw-medium">{{ current_user.email }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Celular</div>
+            <div class="fw-medium">{{ docente.celular or '—' }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 justify-content-center">
+      <a href="{{ url_for('docente.editar') }}" class="btn btn-navy">
+        <i class="bi bi-pencil me-1"></i>Editar mis datos
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Docentes - Admin ESCOM{% endblock %}
+{% block content %}
+
+<div class="page-header d-flex align-items-center justify-content-between">
+  <div>
+    <h1><i class="bi bi-person-badge me-2" style="color:#E87722"></i>Gestión de Docentes</h1>
+    <div class="subtitle">{{ docentes|length }} docente(s) registrado(s)</div>
+  </div>
+  <a href="{{ url_for('admin.nuevo_docente') }}" class="btn btn-escom">
+    <i class="bi bi-person-plus me-1"></i>Nuevo Docente
+  </a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <div class="input-group">
+      <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+      <input type="text" id="searchInput" class="form-control" placeholder="Buscar docente...">
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    {% if docentes %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="tablaDocentes">
+        <thead class="table-light">
+          <tr>
+            <th>Docente</th>
+            <th>Cédula</th>
+            <th>Área / Programa</th>
+            <th>Grado Militar</th>
+            <th>Correo</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for docente in docentes %}
+          <tr class="align-middle">
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                {% if docente.foto_url %}
+                  <img src="{{ docente.foto_url }}" class="rounded-circle" width="40" height="40" style="object-fit:cover;border:2px solid #0d1f4e">
+                {% else %}
+                  <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:#e8eef8;border:2px solid #0d1f4e">
+                    <i class="bi bi-person" style="color:#0d1f4e"></i>
+                  </div>
+                {% endif %}
+                <div>
+                  <div class="fw-semibold small">{{ docente.nombre_completo }}</div>
+                  <div class="text-muted" style="font-size:.7rem">Docente</div>
+                </div>
+              </div>
+            </td>
+            <td class="small fw-medium">{{ docente.cedula }}</td>
+            <td class="small">{{ docente.area or '—' }}</td>
+            <td><span class="badge bg-primary">{{ docente.grado_militar or '—' }}</span></td>
+            <td class="small text-muted">{{ docente.user.email }}</td>
+            <td>
+              <span class="badge {% if docente.estado == 'Activo' %}bg-success{% else %}bg-secondary{% endif %}">
+                {{ docente.estado }}
+              </span>
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('admin.editar_docente', docente_id=docente.id) }}" class="btn btn-sm btn-outline-primary">
+                  <i class="bi bi-pencil"></i>
+                </a>
+                <form method="POST" action="{{ url_for('admin.eliminar_docente', docente_id=docente.id) }}"
+                      onsubmit="return confirm('¿Eliminar a {{ docente.nombre_completo }}?')">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-person-badge fs-1 d-block mb-2 opacity-25"></i>
+      <p>No hay docentes registrados.</p>
+      <a href="{{ url_for('admin.nuevo_docente') }}" class="btn btn-navy">Agregar primer docente</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+document.getElementById('searchInput').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#tablaDocentes tbody tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: control-ingreso-escom
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn run:app --workers 2 --bind 0.0.0.0:$PORT --timeout 120
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        value: postgresql://neondb_owner:npg_QWRo0Sjecf7Z@ep-rough-star-apo6cvsx-pooler.c-7.us-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require
+      - key: CLOUDINARY_CLOUD_NAME
+        value: TU_CLOUD_NAME
+      - key: CLOUDINARY_API_KEY
+        value: TU_API_KEY
+      - key: CLOUDINARY_API_SECRET
+        value: TU_API_SECRET

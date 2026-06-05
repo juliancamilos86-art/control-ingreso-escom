@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Error 403 - ESCOM{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div style="font-size:5rem;opacity:.15;color:#0d1f4e">{{ "403" }}</div>
+  <h2 class="fw-bold" style="color:#0d1f4e">
+    {% if "403" == "403" %}Acceso denegado
+    {% elif "403" == "404" %}Página no encontrada
+    {% elif "403" == "429" %}Demasiadas solicitudes
+    {% else %}Error del servidor{% endif %}
+  </h2>
+  <p class="text-muted">
+    {% if "403" == "403" %}No tienes permiso para acceder a esta sección.
+    {% elif "403" == "404" %}La página que buscas no existe.
+    {% elif "403" == "429" %}Has excedido el límite de solicitudes. Espera un momento.
+    {% else %}Ocurrió un error interno. El equipo técnico fue notificado.{% endif %}
+  </p>
+  <a href="{{ url_for('auth.index') }}" class="btn btn-escom mt-3">
+    <i class="bi bi-house me-1"></i>Volver al inicio
+  </a>
+</div>
+{% endblock %}

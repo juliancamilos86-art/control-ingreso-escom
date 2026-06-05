@@ -1,0 +1,413 @@
+{% extends "base.html" %}
+{% block title %}Escáner QR - Control de Ingreso{% endblock %}
+
+{% block extra_css %}
+<style>
+  #scanner-container {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 1;
+  }
+  #qr-video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .scanner-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+  }
+  .scan-frame {
+    width: 65%;
+    aspect-ratio: 1;
+    border: 3px solid #E87722;
+    border-radius: 12px;
+    position: relative;
+    box-shadow: 0 0 0 2000px rgba(0,0,0,.45);
+  }
+  .scan-frame::before {
+    content: '';
+    position: absolute;
+    top: -3px; left: -3px; right: -3px;
+    height: 4px;
+    background: #E87722;
+    border-radius: 2px;
+    animation: scan-line 2s linear infinite;
+  }
+  @keyframes scan-line {
+    0% { top: 0; } 100% { top: calc(100% - 4px); }
+  }
+  .scan-corner {
+    position: absolute;
+    width: 20px; height: 20px;
+    border-color: #E87722;
+    border-style: solid;
+  }
+  .scan-corner.tl { top: -3px; left: -3px; border-width: 3px 0 0 3px; border-radius: 4px 0 0 0; }
+  .scan-corner.tr { top: -3px; right: -3px; border-width: 3px 3px 0 0; border-radius: 0 4px 0 0; }
+  .scan-corner.bl { bottom: -3px; left: -3px; border-width: 0 0 3px 3px; border-radius: 0 0 0 4px; }
+  .scan-corner.br { bottom: -3px; right: -3px; border-width: 0 3px 3px 0; border-radius: 0 0 4px 0; }
+
+  /* Result card */
+  #result-card { display: none; }
+  #result-card.show { display: block; }
+  .allow-banner {
+    background: #198754;
+    color: #fff;
+    padding: 1.2rem;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    letter-spacing: .05em;
+    animation: pop-in .4s cubic-bezier(.175,.885,.32,1.275);
+  }
+  .deny-banner {
+    background: #dc3545;
+    color: #fff;
+    padding: 1.2rem;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+    animation: pop-in .4s cubic-bezier(.175,.885,.32,1.275);
+  }
+  @keyframes pop-in {
+    0% { transform: scale(.7); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .alumno-foto {
+    width: 90px; height: 90px; object-fit: cover;
+    border-radius: 50%; border: 3px solid #E87722;
+  }
+  .alumno-foto-placeholder {
+    width: 90px; height: 90px; border-radius: 50%;
+    background: #f0f2f5; border: 3px solid #E87722;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; color: #aaa;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-qr-code-scan me-2" style="color:#E87722"></i>Escáner de Control de Ingreso</h1>
+  <div class="subtitle">Escanea el código QR del alumno con la cámara</div>
+</div>
+
+<div class="row g-4">
+  <!-- Scanner -->
+  <div class="col-12 col-md-6">
+    <div class="card h-100">
+      <div class="card-header card-header-orange text-center">
+        <i class="bi bi-camera-video me-2"></i>Cámara
+      </div>
+      <div class="card-body d-flex flex-column align-items-center gap-3">
+
+        <div id="scanner-container">
+          <video id="qr-video" autoplay playsinline muted></video>
+          <div class="scanner-overlay">
+            <div class="scan-frame">
+              <div class="scan-corner tl"></div>
+              <div class="scan-corner tr"></div>
+              <div class="scan-corner bl"></div>
+              <div class="scan-corner br"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="scan-status" class="text-muted small text-center">
+          <i class="bi bi-camera me-1"></i>Cargando cámara...
+        </div>
+
+        <div class="d-flex gap-2">
+          <button id="btnStart" class="btn btn-escom" onclick="startCamera()">
+            <i class="bi bi-play-circle me-1"></i>Activar Cámara
+          </button>
+          <button id="btnStop" class="btn btn-outline-secondary d-none" onclick="stopCamera()">
+            <i class="bi bi-stop-circle me-1"></i>Detener
+          </button>
+          <button id="btnFlip" class="btn btn-outline-secondary d-none" onclick="flipCamera()" title="Cambiar cámara">
+            <i class="bi bi-arrow-repeat"></i>
+          </button>
+        </div>
+
+        <!-- Manual input fallback -->
+        <div class="w-100">
+          <div class="text-center text-muted small mb-1">O ingresa el ID manualmente:</div>
+          <div class="input-group">
+            <input type="number" id="manualId" class="form-control" placeholder="ID del alumno">
+            <button class="btn btn-outline-secondary" onclick="verifyManual()">
+              <i class="bi bi-search"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="col-12 col-md-6">
+    <div class="card h-100">
+      <div class="card-header card-header-escom">
+        <i class="bi bi-person-check me-2"></i>Resultado de Verificación
+      </div>
+      <div class="card-body d-flex flex-column justify-content-center">
+
+        <!-- Estado inicial -->
+        <div id="waiting-state" class="text-center py-4 text-muted">
+          <i class="bi bi-qr-code fs-1 d-block mb-3 opacity-25" style="color:#E87722"></i>
+          <p class="mb-0">Esperando escaneo de QR...</p>
+          <small>Apunta la cámara hacia el código QR del alumno</small>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading-state" class="text-center py-4 d-none">
+          <div class="spinner-border" style="color:#E87722" role="status"></div>
+          <p class="mt-2 text-muted small">Verificando...</p>
+        </div>
+
+        <!-- Result card -->
+        <div id="result-card">
+          <!-- Banner permitido/denegado -->
+          <div id="result-banner" class="mb-3"></div>
+
+          <!-- Info alumno -->
+          <div id="alumno-info" class="d-flex align-items-start gap-3 p-3 bg-light rounded-3">
+            <div id="alumno-foto-wrap"></div>
+            <div class="flex-grow-1">
+              <div id="alumno-nombre" class="fw-bold fs-5"></div>
+              <div class="d-flex flex-wrap gap-2 mt-1">
+                <span class="badge bg-secondary small" id="alumno-cedula"></span>
+              </div>
+              <div class="mt-2 small">
+                <div class="text-muted"><i class="bi bi-book me-1"></i><span id="alumno-programa"></span></div>
+                <div class="text-muted"><i class="bi bi-calendar3 me-1"></i><span id="alumno-semestre"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <button class="btn btn-outline-secondary btn-sm mt-3 w-100" onclick="resetScanner()">
+            <i class="bi bi-arrow-clockwise me-1"></i>Escanear otro alumno
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick access today's log -->
+<div class="mt-3 text-end">
+  <a href="{{ url_for('control.historial') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-clock-history me-1"></i>Ver ingresos de hoy
+  </a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- jsQR library -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+let videoStream = null;
+let animFrame = null;
+let scanning = false;
+let facingMode = 'environment'; // back camera by default
+let lastScanTime = 0;
+const SCAN_COOLDOWN = 3000; // 3s cooldown between scans
+
+const video = document.getElementById('qr-video');
+const canvas = document.createElement('canvas');
+const ctx = canvas.getContext('2d');
+
+async function startCamera() {
+  try {
+    document.getElementById('scan-status').innerHTML = '<i class="bi bi-hourglass me-1"></i>Accediendo a la cámara...';
+    const constraints = {
+      video: {
+        facingMode: facingMode,
+        width: { ideal: 640 },
+        height: { ideal: 640 }
+      }
+    };
+    videoStream = await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject = videoStream;
+    video.play();
+
+    document.getElementById('btnStart').classList.add('d-none');
+    document.getElementById('btnStop').classList.remove('d-none');
+    document.getElementById('btnFlip').classList.remove('d-none');
+    document.getElementById('scan-status').innerHTML = '<i class="bi bi-check-circle text-success me-1"></i>Cámara activa — apunta al QR';
+    scanning = true;
+    requestAnimationFrame(scanFrame);
+  } catch (err) {
+    document.getElementById('scan-status').innerHTML =
+      '<i class="bi bi-exclamation-triangle text-danger me-1"></i>Error: ' + err.message;
+  }
+}
+
+function stopCamera() {
+  scanning = false;
+  if (animFrame) cancelAnimationFrame(animFrame);
+  if (videoStream) {
+    videoStream.getTracks().forEach(t => t.stop());
+    videoStream = null;
+  }
+  video.srcObject = null;
+  document.getElementById('btnStart').classList.remove('d-none');
+  document.getElementById('btnStop').classList.add('d-none');
+  document.getElementById('btnFlip').classList.add('d-none');
+  document.getElementById('scan-status').innerHTML = '<i class="bi bi-camera me-1"></i>Cámara detenida';
+}
+
+async function flipCamera() {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  stopCamera();
+  await startCamera();
+}
+
+function scanFrame() {
+  if (!scanning) return;
+  animFrame = requestAnimationFrame(scanFrame);
+
+  if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const code = jsQR(imageData.data, imageData.width, imageData.height, {
+    inversionAttempts: 'dontInvert'
+  });
+
+  if (code) {
+    const now = Date.now();
+    if (now - lastScanTime < SCAN_COOLDOWN) return;
+    lastScanTime = now;
+    const qrData = code.data.trim();
+    verifyAlumno(qrData);
+  }
+}
+
+async function verifyAlumno(alumnoId) {
+  // Show loading
+  document.getElementById('waiting-state').classList.add('d-none');
+  document.getElementById('loading-state').classList.remove('d-none');
+  document.getElementById('result-card').classList.remove('show');
+
+  try {
+    const resp = await fetch('{{ url_for("control.verificar_qr") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload: alumnoId })
+    });
+    const data = await resp.json();
+
+    document.getElementById('loading-state').classList.add('d-none');
+
+    if (data.error) {
+      showError(data.error);
+      return;
+    }
+
+    const a = data.alumno;
+
+    // Banner
+    const banner = document.getElementById('result-banner');
+    if (data.permitido) {
+      banner.innerHTML = '<div class="allow-banner"><i class="bi bi-check-circle-fill me-2"></i>✅ INGRESO PERMITIDO</div>';
+      playBeep(true);
+    } else {
+      banner.innerHTML = `<div class="deny-banner"><i class="bi bi-x-circle-fill me-2"></i>❌ ACCESO DENEGADO<br><small class="fw-normal">${data.razon || 'No autorizado'}</small></div>`;
+      playBeep(false);
+    }
+
+    // Foto
+    const fotoWrap = document.getElementById('alumno-foto-wrap');
+    if (a.foto) {
+      fotoWrap.innerHTML = `<img src="${a.foto}" class="alumno-foto" alt="Foto">`;
+    } else {
+      fotoWrap.innerHTML = `<div class="alumno-foto-placeholder"><i class="bi bi-person"></i></div>`;
+    }
+
+    document.getElementById('alumno-nombre').textContent = a.nombre;
+    document.getElementById('alumno-cedula').textContent = 'CC: ' + a.cedula;
+    document.getElementById('alumno-programa').textContent = a.programa;
+    document.getElementById('alumno-semestre').textContent = a.semestre;
+
+    document.getElementById('result-card').classList.add('show');
+
+    // Auto reset after 8s
+    setTimeout(resetScanner, 8000);
+
+  } catch (err) {
+    document.getElementById('loading-state').classList.add('d-none');
+    showError('Error de conexión: ' + err.message);
+  }
+}
+
+function showError(msg) {
+  document.getElementById('result-banner').innerHTML =
+    `<div class="deny-banner"><i class="bi bi-exclamation-triangle me-2"></i>${msg}</div>`;
+  document.getElementById('alumno-info').innerHTML = '';
+  document.getElementById('result-card').classList.add('show');
+  setTimeout(resetScanner, 5000);
+}
+
+function resetScanner() {
+  document.getElementById('result-card').classList.remove('show');
+  document.getElementById('waiting-state').classList.remove('d-none');
+  document.getElementById('loading-state').classList.add('d-none');
+  document.getElementById('manualId').value = '';
+  lastScanTime = 0;
+}
+
+function verifyManual() {
+  const val = document.getElementById('manualId').value.trim();
+  if (!val) return;
+  verifyAlumno(val);
+}
+
+document.getElementById('manualId').addEventListener('keydown', e => {
+  if (e.key === 'Enter') verifyManual();
+});
+
+function playBeep(success) {
+  try {
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = success ? 880 : 300;
+    osc.type = 'sine';
+    gain.gain.setValueAtTime(.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .4);
+    osc.start();
+    osc.stop(ctx.currentTime + .4);
+  } catch(e) {}
+}
+
+// Auto-start camera on load
+window.addEventListener('load', () => {
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    startCamera();
+  } else {
+    document.getElementById('scan-status').innerHTML =
+      '<i class="bi bi-exclamation-triangle text-warning me-1"></i>Tu navegador no soporta acceso a cámara.';
+  }
+});
+</script>
+{% endblock %}

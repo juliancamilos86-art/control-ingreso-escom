@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Completar Registro - Docente{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1><i class="bi bi-person-badge me-2" style="color:#E87722"></i>Completar Registro Docente</h1>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card">
+      <div class="card-header card-header-escom">
+        <i class="bi bi-person-badge me-2"></i>Datos del Docente
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="text-center mb-4">
+            <div class="avatar-placeholder mx-auto mb-2" id="fotoPlaceholder" style="border-color:#0d1f4e">
+              <i class="bi bi-person fs-1 text-muted"></i>
+            </div>
+            <img src="" class="avatar-lg mb-2 mx-auto d-none" id="fotoPreview" style="border-color:#0d1f4e;display:block">
+            <div>
+              <label class="btn btn-sm btn-outline-primary" for="fotoInput">
+                <i class="bi bi-camera me-1"></i>Subir mi foto
+              </label>
+              <input type="file" name="foto" id="fotoInput" class="d-none" accept="image/*">
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Nombres <span class="text-danger">*</span></label>
+              <input type="text" name="nombres" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Apellidos <span class="text-danger">*</span></label>
+              <input type="text" name="apellidos" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Cédula <span class="text-danger">*</span></label>
+              <input type="text" name="cedula" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Celular</label>
+              <input type="text" name="celular" class="form-control" placeholder="310 234 5678">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Grado Militar</label>
+              <input type="text" name="grado_militar" class="form-control" placeholder="Ej: Mayor, Capitán...">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Área / Programa</label>
+              <input type="text" name="area" class="form-control" placeholder="Ej: Comunicaciones Militares">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-navy w-100 mt-4 py-2 fw-semibold">
+            <i class="bi bi-check-circle me-1"></i>Completar registro
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('fotoInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const preview = document.getElementById('fotoPreview');
+    const placeholder = document.getElementById('fotoPlaceholder');
+    preview.src = ev.target.result;
+    preview.classList.remove('d-none');
+    preview.style.display = 'block';
+    placeholder.classList.add('d-none');
+  };
+  reader.readAsDataURL(file);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Auditoría de Seguridad - ESCOM{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+  <div>
+    <h1><i class="bi bi-shield-lock me-2" style="color:#E87722"></i>Auditoría de Seguridad</h1>
+    <div class="subtitle">Últimas {{ logs|length }} acciones registradas</div>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm table-hover mb-0">
+        <thead class="table-dark">
+          <tr><th>Fecha/Hora</th><th>Usuario</th><th>Acción</th><th>Objetivo</th><th>IP</th><th>Estado</th></tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr class="align-middle {% if not log.success %}table-danger{% endif %}">
+            <td class="small text-muted">{{ log.created_at.strftime('%d/%m %H:%M:%S') }}</td>
+            <td class="small">{{ log.user.email if log.user else '—' }}</td>
+            <td>
+              <code class="small" style="font-size:.7rem">{{ log.action }}</code>
+            </td>
+            <td class="small text-muted">{{ log.target or '—' }}</td>
+            <td class="small text-muted">{{ log.ip or '—' }}</td>
+            <td>
+              <span class="badge {% if log.success %}bg-success{% else %}bg-danger{% endif %}">
+                {{ '✓' if log.success else '✗' }}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

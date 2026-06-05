@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Completar Registro - Alumno{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1><i class="bi bi-person-plus me-2" style="color:#E87722"></i>Completar Registro</h1>
+  <div class="subtitle">Por favor llena tus datos para activar tu cuenta</div>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card">
+      <div class="card-header card-header-orange">
+        <i class="bi bi-mortarboard me-2"></i>Datos del Alumno
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <!-- Foto -->
+          <div class="text-center mb-4">
+            <div class="avatar-placeholder mx-auto mb-2" id="fotoPlaceholder">
+              <i class="bi bi-person fs-1 text-muted"></i>
+            </div>
+            <img src="" class="avatar-lg mb-2 mx-auto d-none" id="fotoPreview" style="display:block">
+            <div>
+              <label class="btn btn-sm btn-outline-secondary" for="fotoInput">
+                <i class="bi bi-camera me-1"></i>Subir mi foto
+              </label>
+              <input type="file" name="foto" id="fotoInput" class="d-none" accept="image/*">
+            </div>
+            <small class="text-muted d-block mt-1">Foto de carnet (obligatoria para el QR)</small>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Nombres <span class="text-danger">*</span></label>
+              <input type="text" name="nombres" class="form-control" required placeholder="Tu(s) nombre(s)">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Apellidos <span class="text-danger">*</span></label>
+              <input type="text" name="apellidos" class="form-control" required placeholder="Tu(s) apellido(s)">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Número de cédula <span class="text-danger">*</span></label>
+              <input type="text" name="cedula" class="form-control" required placeholder="Ej: 1.098.765.432">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Celular</label>
+              <input type="text" name="celular" class="form-control" placeholder="314 567 8901">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Programa académico</label>
+              <input type="text" name="programa" class="form-control"
+                     placeholder="Ej: Tecnología en Sistemas e Informática">
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Semestre que cursa</label>
+              <select name="semestre" class="form-select">
+                <option value="">-- Seleccionar --</option>
+                {% for sem in ['1er Semestre','2do Semestre','3er Semestre','4to Semestre','5to Semestre','6to Semestre','7mo Semestre','8vo Semestre','9no Semestre','10mo Semestre'] %}
+                <option value="{{ sem }}">{{ sem }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="alert alert-info mt-3 small">
+            <i class="bi bi-info-circle me-1"></i>
+            Al completar el registro se generará automáticamente tu código QR de ingreso.
+          </div>
+
+          <button type="submit" class="btn btn-escom w-100 mt-2 py-2 fw-semibold">
+            <i class="bi bi-check-circle me-1"></i>Completar registro y obtener mi QR
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('fotoInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const preview = document.getElementById('fotoPreview');
+    const placeholder = document.getElementById('fotoPlaceholder');
+    preview.src = ev.target.result;
+    preview.classList.remove('d-none');
+    preview.style.display = 'block';
+    placeholder.classList.add('d-none');
+  };
+  reader.readAsDataURL(file);
+});
+</script>
+{% endblock %}

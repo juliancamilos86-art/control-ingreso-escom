@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Alumnos - Admin ESCOM{% endblock %}
+{% block content %}
+
+<div class="page-header d-flex align-items-center justify-content-between">
+  <div>
+    <h1><i class="bi bi-mortarboard me-2" style="color:#E87722"></i>Gestión de Alumnos</h1>
+    <div class="subtitle">{{ alumnos|length }} alumno(s) registrado(s)</div>
+  </div>
+  <a href="{{ url_for('admin.nuevo_alumno') }}" class="btn btn-escom">
+    <i class="bi bi-person-plus me-1"></i>Nuevo Alumno
+  </a>
+</div>
+
+<!-- Búsqueda -->
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <div class="input-group">
+      <span class="input-group-text bg-light"><i class="bi bi-search text-muted"></i></span>
+      <input type="text" id="searchInput" class="form-control" placeholder="Buscar por nombre, cédula, programa...">
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body p-0">
+    {% if alumnos %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="tablaAlumnos">
+        <thead class="table-light">
+          <tr>
+            <th>Alumno</th>
+            <th>Cédula / ID</th>
+            <th>Programa</th>
+            <th>Semestre</th>
+            <th>Correo</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alumno in alumnos %}
+          <tr class="align-middle">
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                {% if alumno.foto_url %}
+                  <img src="{{ alumno.foto_url }}" class="rounded-circle" width="40" height="40" style="object-fit:cover;border:2px solid #E87722">
+                {% else %}
+                  <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:40px;height:40px;background:#f8f0e8;border:2px solid #E87722">
+                    <i class="bi bi-person" style="color:#E87722"></i>
+                  </div>
+                {% endif %}
+                <div>
+                  <div class="fw-semibold small">{{ alumno.nombre_completo }}</div>
+                  <div class="text-muted" style="font-size:.7rem">ID: {{ alumno.id }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small fw-medium">{{ alumno.cedula }}</td>
+            <td class="small">{{ alumno.programa or '—' }}</td>
+            <td><span class="badge bg-secondary">{{ alumno.semestre or '—' }}</span></td>
+            <td class="small text-muted">{{ alumno.user.email }}</td>
+            <td>
+              <span class="badge {% if alumno.estado == 'Activo' %}bg-success{% else %}bg-secondary{% endif %}">
+                {{ alumno.estado }}
+              </span>
+            </td>
+            <td>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('admin.editar_alumno', alumno_id=alumno.id) }}" class="btn btn-sm btn-outline-primary" title="Editar">
+                  <i class="bi bi-pencil"></i>
+                </a>
+                {% if alumno.qr_code_url %}
+                <a href="{{ alumno.qr_code_url }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Ver QR">
+                  <i class="bi bi-qr-code"></i>
+                </a>
+                {% endif %}
+                <form method="POST" action="{{ url_for('admin.eliminar_alumno', alumno_id=alumno.id) }}"
+                      onsubmit="return confirm('¿Eliminar a {{ alumno.nombre_completo }}? Esta acción no se puede deshacer.')">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-people fs-1 d-block mb-2" style="color:#E87722;opacity:.3"></i>
+      <p>No hay alumnos registrados.</p>
+      <a href="{{ url_for('admin.nuevo_alumno') }}" class="btn btn-escom">
+        <i class="bi bi-plus me-1"></i>Agregar primer alumno
+      </a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+document.getElementById('searchInput').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#tablaAlumnos tbody tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

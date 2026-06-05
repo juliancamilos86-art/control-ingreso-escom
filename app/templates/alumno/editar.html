@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Editar Perfil - Alumno{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1><i class="bi bi-pencil-square me-2" style="color:#E87722"></i>Editar Mi Perfil</h1>
+</div>
+
+<div class="row justify-content-center">
+  <div class="col-12 col-md-8 col-lg-6">
+    <div class="card">
+      <div class="card-header card-header-orange">Mis datos</div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="text-center mb-4">
+            {% if alumno.foto_url %}
+              <img src="{{ alumno.foto_url }}" class="avatar-lg mb-2" id="fotoPreview">
+            {% else %}
+              <div class="avatar-placeholder mx-auto mb-2" id="fotoPlaceholder">
+                <i class="bi bi-person fs-1 text-muted"></i>
+              </div>
+              <img src="" class="avatar-lg mb-2 mx-auto d-none" id="fotoPreview">
+            {% endif %}
+            <div>
+              <label class="btn btn-sm btn-outline-secondary" for="fotoInput">
+                <i class="bi bi-camera me-1"></i>Cambiar foto
+              </label>
+              <input type="file" name="foto" id="fotoInput" class="d-none" accept="image/*">
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Nombres</label>
+              <input type="text" name="nombres" class="form-control" value="{{ alumno.nombres }}" required>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Apellidos</label>
+              <input type="text" name="apellidos" class="form-control" value="{{ alumno.apellidos }}" required>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Cédula</label>
+              <input type="text" class="form-control" value="{{ alumno.cedula }}" readonly>
+              <small class="text-muted">La cédula no se puede modificar.</small>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Correo electrónico</label>
+              <input type="email" class="form-control" value="{{ current_user.email }}" readonly>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Celular</label>
+              <input type="text" name="celular" class="form-control" value="{{ alumno.celular or '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Semestre</label>
+              <select name="semestre" class="form-select">
+                {% for sem in ['1er Semestre','2do Semestre','3er Semestre','4to Semestre','5to Semestre','6to Semestre','7mo Semestre','8vo Semestre','9no Semestre','10mo Semestre'] %}
+                <option value="{{ sem }}" {{ 'selected' if alumno.semestre == sem }}>{{ sem }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label fw-medium">Programa</label>
+              <input type="text" name="programa" class="form-control" value="{{ alumno.programa or '' }}">
+            </div>
+
+            <div class="col-12"><hr><h6 class="text-muted">Cambiar contraseña (opcional)</h6></div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Contraseña actual</label>
+              <input type="password" name="current_password" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label fw-medium">Nueva contraseña</label>
+              <input type="password" name="new_password" class="form-control" minlength="6">
+            </div>
+          </div>
+
+          <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-escom px-4">
+              <i class="bi bi-check me-1"></i>Guardar cambios
+            </button>
+            <a href="{{ url_for('alumno.perfil') }}" class="btn btn-outline-secondary">Cancelar</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('fotoInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const preview = document.getElementById('fotoPreview');
+    const placeholder = document.getElementById('fotoPlaceholder');
+    preview.src = ev.target.result;
+    preview.classList.remove('d-none');
+    if (placeholder) placeholder.classList.add('d-none');
+  };
+  reader.readAsDataURL(file);
+});
+</script>
+{% endblock %}
