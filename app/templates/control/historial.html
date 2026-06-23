@@ -20,7 +20,7 @@
           <tr><th>#</th><th>Alumno</th><th>Cédula</th><th>Programa</th><th>Hora</th></tr>
         </thead>
         <tbody>
-          {% for i, r in registros|enumerate %}
+          {% for r in registros %}
           <tr class="align-middle">
             <td class="text-muted small">{{ loop.index }}</td>
             <td>
