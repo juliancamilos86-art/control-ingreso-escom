@@ -127,6 +127,22 @@ class Alumno(db.Model):
         except Exception:
             return False
 
+    @property
+    def tiene_ingreso_activo(self):
+        """Verifica si el alumno tiene un ingreso activo (sin salida)"""
+        return RegistroIngreso.query.filter(
+            RegistroIngreso.alumno_id == self.id,
+            RegistroIngreso.fecha_salida.is_(None)
+        ).first() is not None
+
+    @property
+    def ingreso_activo(self):
+        """Retorna el ingreso activo (sin salida) si existe"""
+        return RegistroIngreso.query.filter(
+            RegistroIngreso.alumno_id == self.id,
+            RegistroIngreso.fecha_salida.is_(None)
+        ).first()
+
     def __repr__(self):
         return f'<Alumno {self.nombre_completo}>'
 
@@ -161,12 +177,42 @@ class RegistroIngreso(db.Model):
     id              = db.Column(db.Integer, primary_key=True)
     alumno_id       = db.Column(db.Integer, db.ForeignKey('alumnos.id'), nullable=False, index=True)
     fecha_ingreso   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    fecha_salida    = db.Column(db.DateTime, nullable=True)
+    fecha_salida    = db.Column(db.DateTime, nullable=True)  # ⭐ NUEVO: campo para salida
     autorizado_por  = db.Column(db.String(100))
     ip_origen       = db.Column(db.String(45))
     observaciones   = db.Column(db.Text)
 
     alumno = db.relationship('Alumno', back_populates='ingresos')
+
+    @property
+    def esta_dentro(self):
+        """Verifica si el usuario aún no ha salido"""
+        return self.fecha_salida is None
+
+    @property
+    def tipo(self):
+        """Retorna 'Entrada' o 'Salida' según corresponda"""
+        return 'Salida' if self.fecha_salida else 'Entrada'
+
+    @property
+    def tiempo_estadia(self):
+        """Calcula el tiempo de estadía si ya salió"""
+        if self.fecha_salida:
+            delta = self.fecha_salida - self.fecha_ingreso
+            horas = delta.total_seconds() // 3600
+            minutos = (delta.total_seconds() % 3600) // 60
+            return f"{int(horas)}h {int(minutos)}m"
+        return "En curso"
+
+    def registrar_salida(self, autorizado_por=None):
+        """Registra la salida del alumno"""
+        self.fecha_salida = datetime.utcnow()
+        if autorizado_por:
+            self.autorizado_por = autorizado_por
+
+    def __repr__(self):
+        estado = "Dentro" if self.esta_dentro else "Fuera"
+        return f'<RegistroIngreso {self.alumno.nombre_completo} - {estado}>'
 
 
 class AuditLog(db.Model):
