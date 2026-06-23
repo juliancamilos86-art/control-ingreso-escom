@@ -3,6 +3,7 @@ from flask import Blueprint, render_template, redirect, url_for, flash, request,
 from flask_login import login_user, logout_user, login_required, current_user
 from app import db, limiter
 from app.models import User, AuditLog
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 auth_bp = Blueprint('auth', __name__)
@@ -43,7 +44,13 @@ def login():
             user.register_success_login(ip=ip)
             AuditLog.log('LOGIN_SUCCESS', target=email, success=True, user=user)
             db.session.commit()
-            login_user(user, remember=remember)
+            
+            # 🔥 IMPORTANTE: Marcar la sesión como permanente y establecer duración
+            login_user(user, remember=remember, duration=timedelta(hours=1))
+            
+            # Asegurar que la sesión sea permanente
+            session.permanent = True
+            
             flash('Bienvenido al sistema.', 'success')
             nxt = request.args.get('next')
             # Validate next to prevent open redirect
