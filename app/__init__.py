@@ -1,6 +1,6 @@
 import os
 import logging
-from datetime import timedelta
+from datetime import timedelta, datetime
 from flask import Flask, render_template
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
@@ -10,6 +10,10 @@ from flask_limiter.util import get_remote_address
 from flask_talisman import Talisman
 from flask_wtf.csrf import CSRFProtect
 import cloudinary
+import pytz  # ⭐ NUEVO - Instalar con: pip install pytz
+
+# ─── Zona horaria Colombia ────────────────────────────────────────────────────
+COLOMBIA_TZ = pytz.timezone('America/Bogota')
 
 # ─── Extensions ───────────────────────────────────────────────────────────────
 db = SQLAlchemy()
@@ -31,7 +35,9 @@ logger = logging.getLogger(__name__)
 
 
 def create_app():
-    app = Flask(__name__)
+    app = Flask(__name__, 
+                static_folder='../static',
+                static_url_path='/static')
 
     # ── Load env from .env file if present (works locally without .env too) ──
     _load_env()
@@ -121,18 +127,64 @@ def create_app():
     from app.routes.alumno import alumno_bp
     from app.routes.docente import docente_bp
     from app.routes.control import control_bp
-    from app.routes.registro_publico import registro_bp  # ⭐ NUEVO
+    from app.routes.registro_publico import registro_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(alumno_bp, url_prefix='/alumno')
     app.register_blueprint(docente_bp, url_prefix='/docente')
     app.register_blueprint(control_bp, url_prefix='/control')
-    app.register_blueprint(registro_bp)  # ⭐ NUEVO
+    app.register_blueprint(registro_bp)
 
     # Exempt JSON API from CSRF (protected by login session + HMAC QR validation)
     csrf.exempt(control_bp)
-    csrf.exempt(registro_bp)  # ⭐ NUEVO — formulario público sin sesión previa
+    csrf.exempt(registro_bp)
+
+    # ── Filtro para formatear fechas con zona horaria Colombia ──────────────
+    @app.template_filter('datetime_col')
+    def format_datetime_col(value):
+        """Formatea una fecha a la zona horaria de Colombia"""
+        if value is None:
+            return ''
+        if isinstance(value, datetime):
+            if value.tzinfo is None:
+                # Si no tiene zona horaria, asumimos que está en UTC y convertimos
+                value = pytz.UTC.localize(value)
+            colombia_time = value.astimezone(COLOMBIA_TZ)
+            return colombia_time.strftime('%d/%m/%Y %H:%M')
+        return str(value)
+
+    @app.template_filter('datetime_hour')
+    def format_datetime_hour(value):
+        """Formatea solo la hora en formato 24h (militar) para Colombia"""
+        if value is None:
+            return ''
+        if isinstance(value, datetime):
+            if value.tzinfo is None:
+                value = pytz.UTC.localize(value)
+            colombia_time = value.astimezone(COLOMBIA_TZ)
+            return colombia_time.strftime('%H:%M')
+        return str(value)
+
+    @app.template_filter('datetime_short')
+    def format_datetime_short(value):
+        """Formatea fecha corta con hora en formato 24h para Colombia"""
+        if value is None:
+            return ''
+        if isinstance(value, datetime):
+            if value.tzinfo is None:
+                value = pytz.UTC.localize(value)
+            colombia_time = value.astimezone(COLOMBIA_TZ)
+            return colombia_time.strftime('%d/%m %H:%M')
+        return str(value)
+
+    # ── Contexto global para la zona horaria ─────────────────────────────────
+    @app.context_processor
+    def inject_colombia_time():
+        return {
+            'colombia_tz': COLOMBIA_TZ,
+            'now_colombia': datetime.now(COLOMBIA_TZ)
+        }
 
     # ── Error handlers ────────────────────────────────────────────────────────
     @app.errorhandler(403)
