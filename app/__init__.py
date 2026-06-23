@@ -121,15 +121,18 @@ def create_app():
     from app.routes.alumno import alumno_bp
     from app.routes.docente import docente_bp
     from app.routes.control import control_bp
+    from app.routes.registro_publico import registro_bp  # ⭐ NUEVO
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp, url_prefix='/admin')
     app.register_blueprint(alumno_bp, url_prefix='/alumno')
     app.register_blueprint(docente_bp, url_prefix='/docente')
     app.register_blueprint(control_bp, url_prefix='/control')
+    app.register_blueprint(registro_bp)  # ⭐ NUEVO
 
     # Exempt JSON API from CSRF (protected by login session + HMAC QR validation)
     csrf.exempt(control_bp)
+    csrf.exempt(registro_bp)  # ⭐ NUEVO — formulario público sin sesión previa
 
     # ── Error handlers ────────────────────────────────────────────────────────
     @app.errorhandler(403)
