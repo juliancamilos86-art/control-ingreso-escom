@@ -92,11 +92,24 @@
       background: rgba(255,255,255,0.08);
       padding: 3px 6px;
       border: 1px solid rgba(255,255,255,0.1);
+      object-fit: contain;
+    }
+
+    .logo-fallback {
+      display: inline-block;
+      background: #E87722;
+      color: white;
+      font-weight: 800;
+      font-size: 20px;
+      padding: 6px 14px;
+      border-radius: 8px;
+      letter-spacing: 1px;
     }
 
     @media (max-width: 768px) {
       .sidebar { min-height: auto; }
       .logo-navbar { height: 35px; }
+      .logo-fallback { font-size: 16px; padding: 4px 10px; }
     }
   </style>
   {% block extra_css %}{% endblock %}
@@ -108,11 +121,12 @@
 <nav class="navbar navbar-expand-lg navbar-escom sticky-top shadow-sm">
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('auth.index') }}">
-      <!-- Intento 1: Usando url_for con static -->
-      <img src="{{ url_for('static', filename='logo1.jpeg') }}" 
+      <!-- Logo con fallback en caso de que no cargue -->
+      <img src="/static/logo1.jpeg" 
            alt="ESCOM" 
            class="logo-navbar"
-           onerror="this.style.display='none'">
+           onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-block';">
+      <span id="logoFallback" class="logo-fallback" style="display:none;">ESCOM</span>
       <span class="d-none d-sm-inline" style="color:#E87722; font-weight:700;">IU CEDOC · ESCOM</span>
     </a>
     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
