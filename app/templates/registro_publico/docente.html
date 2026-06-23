@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Registro de Docente - ESCOM{% endblock %}
+{% block auth_content %}
+<div class="min-vh-100 d-flex align-items-center py-4" style="background: linear-gradient(135deg, #0d1f4e 0%, #1a3a7a 50%, #0d1f4e 100%);">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+
+        <div class="text-center mb-4">
+          <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3"
+               style="width:80px;height:80px;background:rgba(232,119,34,.15);border:2px solid #E87722">
+            <i class="bi bi-person-badge-fill text-warning" style="font-size:2.2rem"></i>
+          </div>
+          <h1 class="text-white fw-bold fs-4">Registro de Docente</h1>
+          <p class="text-white-50 small mb-0">IU CEDOC · ESCOM</p>
+        </div>
+
+        <div class="card shadow-lg border-0">
+          <div class="card-body p-4">
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for cat, msg in messages %}
+                  <div class="alert alert-{{ cat }} py-2 small">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <form method="POST" enctype="multipart/form-data">
+
+              <div class="text-center mb-4">
+                <div class="avatar-placeholder mx-auto mb-2" id="fotoPlaceholder" style="border-color:#0d1f4e">
+                  <i class="bi bi-person fs-1 text-muted"></i>
+                </div>
+                <img src="" class="avatar-lg mb-2 mx-auto d-none" id="fotoPreview" style="border-color:#0d1f4e;display:block">
+                <label class="btn btn-sm btn-outline-primary" for="fotoInput">
+                  <i class="bi bi-camera me-1"></i>Subir mi foto
+                </label>
+                <input type="file" name="foto" id="fotoInput" class="d-none" accept="image/*">
+              </div>
+
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Nombres *</label>
+                  <input type="text" name="nombres" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Apellidos *</label>
+                  <input type="text" name="apellidos" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Cédula *</label>
+                  <input type="text" name="cedula" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Celular</label>
+                  <input type="text" name="celular" class="form-control" placeholder="310 234 5678">
+                </div>
+                <div class="col-12">
+                  <label class="form-label fw-medium small">Correo electrónico *</label>
+                  <input type="email" name="email" class="form-control" required>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Grado Militar</label>
+                  <input type="text" name="grado_militar" class="form-control" placeholder="Ej: Mayor, Capitán...">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Área / Programa</label>
+                  <input type="text" name="area" class="form-control" placeholder="Ej: Comunicaciones Militares">
+                </div>
+
+                <div class="col-12"><hr></div>
+
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Contraseña *</label>
+                  <input type="password" name="password" class="form-control" required minlength="8" placeholder="Mínimo 8 caracteres">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-medium small">Confirmar contraseña *</label>
+                  <input type="password" name="password2" class="form-control" required minlength="8">
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-navy w-100 mt-4 py-2 fw-semibold">
+                <i class="bi bi-check-circle me-1"></i>Crear mi cuenta
+              </button>
+            </form>
+
+            <p class="text-center small text-muted mt-3 mb-0">
+              ¿Ya tienes cuenta? <a href="{{ url_for('auth.login') }}">Inicia sesión aquí</a>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('fotoInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const preview = document.getElementById('fotoPreview');
+    const placeholder = document.getElementById('fotoPlaceholder');
+    preview.src = ev.target.result;
+    preview.classList.remove('d-none');
+    placeholder.classList.add('d-none');
+  };
+  reader.readAsDataURL(file);
+});
+</script>
+{% endblock %}
