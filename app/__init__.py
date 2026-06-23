@@ -61,12 +61,15 @@ def create_app():
         SESSION_COOKIE_SECURE=os.environ.get('FLASK_ENV') == 'production',
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
-        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=1),  # 1 hora de duración
         # ── CSRF ──────────────────────────────────────────────────────────────
         WTF_CSRF_ENABLED=True,
         WTF_CSRF_TIME_LIMIT=3600,
         # ── Uploads ───────────────────────────────────────────────────────────
         MAX_CONTENT_LENGTH=8 * 1024 * 1024,   # 8 MB max upload
+        # ── Session adicional ─────────────────────────────────────────────────
+        SESSION_REFRESH_EACH_REQUEST=True,  # Renueva la sesión con cada request
+        SESSION_PERMANENT=True,  # Hace que la sesión sea permanente por defecto
     )
 
     # ── Cloudinary ────────────────────────────────────────────────────────────
