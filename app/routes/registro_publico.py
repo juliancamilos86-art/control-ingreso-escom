@@ -17,7 +17,6 @@ registro_bp = Blueprint('registro_publico', __name__)
 def registro_alumno(clave):
     clave_correcta = os.environ.get('REGISTRO_ALUMNO_CLAVE', '')
     
-    # ⭐ LOG PARA DEPURAR EN RENDER
     logger.info(f"🔍 DEBUG ALUMNO: clave_recibida='{clave}', clave_correcta='{clave_correcta}'")
     
     if not clave_correcta or clave != clave_correcta:
@@ -28,7 +27,6 @@ def registro_alumno(clave):
         try:
             email     = sanitize(request.form.get('email', '').lower(), 150)
             password  = request.form.get('password', '')
-            password2 = request.form.get('password2', '')
             nombres   = sanitize(request.form.get('nombres', ''))
             apellidos = sanitize(request.form.get('apellidos', ''))
             cedula    = sanitize(request.form.get('cedula', ''))
@@ -41,9 +39,6 @@ def registro_alumno(clave):
                 return redirect(request.url)
             if len(password) < 8:
                 flash('La contraseña debe tener mínimo 8 caracteres.', 'warning')
-                return redirect(request.url)
-            if password != password2:
-                flash('Las contraseñas no coinciden.', 'warning')
                 return redirect(request.url)
             if User.query.filter_by(email=email).first():
                 flash('Ese correo ya está registrado. Si ya tienes cuenta, inicia sesión.', 'warning')
@@ -90,7 +85,6 @@ def registro_alumno(clave):
 def registro_docente(clave):
     clave_correcta = os.environ.get('REGISTRO_DOCENTE_CLAVE', '')
     
-    # ⭐ LOG PARA DEPURAR EN RENDER
     logger.info(f"🔍 DEBUG DOCENTE: clave_recibida='{clave}', clave_correcta='{clave_correcta}'")
     
     if not clave_correcta or clave != clave_correcta:
@@ -101,7 +95,6 @@ def registro_docente(clave):
         try:
             email         = sanitize(request.form.get('email', '').lower(), 150)
             password      = request.form.get('password', '')
-            password2     = request.form.get('password2', '')
             nombres       = sanitize(request.form.get('nombres', ''))
             apellidos     = sanitize(request.form.get('apellidos', ''))
             cedula        = sanitize(request.form.get('cedula', ''))
@@ -114,9 +107,6 @@ def registro_docente(clave):
                 return redirect(request.url)
             if len(password) < 8:
                 flash('La contraseña debe tener mínimo 8 caracteres.', 'warning')
-                return redirect(request.url)
-            if password != password2:
-                flash('Las contraseñas no coinciden.', 'warning')
                 return redirect(request.url)
             if User.query.filter_by(email=email).first():
                 flash('Ese correo ya está registrado. Si ya tienes cuenta, inicia sesión.', 'warning')
