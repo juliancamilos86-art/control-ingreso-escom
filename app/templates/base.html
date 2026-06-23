@@ -83,21 +83,9 @@
       object-fit: contain;
     }
 
-    .logo-fallback {
-      display: inline-block;
-      background: #E87722;
-      color: white;
-      font-weight: 800;
-      font-size: 18px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      letter-spacing: 1px;
-    }
-
     @media (max-width: 768px) {
       .sidebar { min-height: auto; }
       .logo-navbar { height: 35px; }
-      .logo-fallback { font-size: 14px; padding: 4px 10px; }
     }
   </style>
   {% block extra_css %}{% endblock %}
@@ -108,15 +96,11 @@
 <nav class="navbar navbar-expand-lg navbar-escom sticky-top shadow-sm">
   <div class="container-fluid">
     <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('auth.index') }}">
-      <!-- Logo desde la raíz del proyecto -->
-      <img src="/logo1.jpeg" 
+      <!-- Logo desde la carpeta static/ (al mismo nivel que app/) -->
+      <img src="/static/logo1.jpeg" 
            alt="ESCOM" 
            class="logo-navbar"
-           onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-block';">
-      
-      <!-- Fallback si no carga la imagen -->
-      <span id="logoFallback" class="logo-fallback" style="display:none;">ESCOM</span>
-      
+           onerror="this.style.display='none'">
       <span class="d-none d-sm-inline" style="color:#E87722; font-weight:700;">IU CEDOC · ESCOM</span>
     </a>
     <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMain">
