@@ -3,6 +3,9 @@ from flask import Blueprint, render_template, redirect, url_for, flash, request
 from app import db, limiter
 from app.models import User, Alumno, Docente, AuditLog
 from app.utils import upload_to_cloudinary, generate_qr_code, sanitize
+import logging
+
+logger = logging.getLogger(__name__)
 
 registro_bp = Blueprint('registro_publico', __name__)
 
@@ -13,7 +16,12 @@ registro_bp = Blueprint('registro_publico', __name__)
 @limiter.limit("30 per hour")
 def registro_alumno(clave):
     clave_correcta = os.environ.get('REGISTRO_ALUMNO_CLAVE', '')
+    
+    # ⭐ LOG PARA DEPURAR EN RENDER
+    logger.info(f"🔍 DEBUG ALUMNO: clave_recibida='{clave}', clave_correcta='{clave_correcta}'")
+    
     if not clave_correcta or clave != clave_correcta:
+        logger.warning(f"❌ Clave inválida para alumno: recibida='{clave}', esperada='{clave_correcta}'")
         return render_template('registro_publico/invalido.html'), 404
 
     if request.method == 'POST':
@@ -81,7 +89,12 @@ def registro_alumno(clave):
 @limiter.limit("30 per hour")
 def registro_docente(clave):
     clave_correcta = os.environ.get('REGISTRO_DOCENTE_CLAVE', '')
+    
+    # ⭐ LOG PARA DEPURAR EN RENDER
+    logger.info(f"🔍 DEBUG DOCENTE: clave_recibida='{clave}', clave_correcta='{clave_correcta}'")
+    
     if not clave_correcta or clave != clave_correcta:
+        logger.warning(f"❌ Clave inválida para docente: recibida='{clave}', esperada='{clave_correcta}'")
         return render_template('registro_publico/invalido.html'), 404
 
     if request.method == 'POST':
