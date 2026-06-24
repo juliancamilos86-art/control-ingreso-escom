@@ -61,6 +61,7 @@
   /* Result card */
   #result-card { display: none; }
   #result-card.show { display: block; }
+  
   .allow-banner {
     background: #198754;
     color: #fff;
@@ -72,6 +73,15 @@
     letter-spacing: .05em;
     animation: pop-in .4s cubic-bezier(.175,.885,.32,1.275);
   }
+  
+  .allow-banner.entrada {
+    background: #0d6efd;
+  }
+  
+  .allow-banner.salida {
+    background: #dc3545;
+  }
+  
   .deny-banner {
     background: #dc3545;
     color: #fff;
@@ -96,6 +106,21 @@
     background: #f0f2f5; border: 3px solid #E87722;
     display: flex; align-items: center; justify-content: center;
     font-size: 2rem; color: #aaa;
+  }
+  
+  .info-horas {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 8px 12px;
+    margin-top: 8px;
+  }
+  .info-horas .badge-entrada {
+    background: #0d6efd;
+    color: white;
+  }
+  .info-horas .badge-salida {
+    background: #dc3545;
+    color: white;
   }
 </style>
 {% endblock %}
@@ -190,10 +215,25 @@
               <div id="alumno-nombre" class="fw-bold fs-5"></div>
               <div class="d-flex flex-wrap gap-2 mt-1">
                 <span class="badge bg-secondary small" id="alumno-cedula"></span>
+                <span class="badge bg-info small" id="alumno-tipo"></span>
               </div>
               <div class="mt-2 small">
                 <div class="text-muted"><i class="bi bi-book me-1"></i><span id="alumno-programa"></span></div>
                 <div class="text-muted"><i class="bi bi-calendar3 me-1"></i><span id="alumno-semestre"></span></div>
+              </div>
+              <!-- Horas de entrada/salida -->
+              <div id="horas-info" class="info-horas" style="display:none;">
+                <div class="row g-1">
+                  <div class="col-6">
+                    <span class="badge badge-entrada"><i class="bi bi-box-arrow-in-right me-1"></i>Entrada: <span id="hora-entrada">--:--</span></span>
+                  </div>
+                  <div class="col-6">
+                    <span class="badge badge-salida"><i class="bi bi-box-arrow-right me-1"></i>Salida: <span id="hora-salida">--:--</span></span>
+                  </div>
+                </div>
+                <div class="text-center mt-1">
+                  <small class="text-muted" id="tiempo-estadia"></small>
+                </div>
               </div>
             </div>
           </div>
@@ -223,9 +263,9 @@
 let videoStream = null;
 let animFrame = null;
 let scanning = false;
-let facingMode = 'environment'; // back camera by default
+let facingMode = 'environment';
 let lastScanTime = 0;
-const SCAN_COOLDOWN = 3000; // 3s cooldown between scans
+const SCAN_COOLDOWN = 3000;
 
 const video = document.getElementById('qr-video');
 const canvas = document.createElement('canvas');
@@ -302,10 +342,10 @@ function scanFrame() {
 }
 
 async function verifyAlumno(alumnoId) {
-  // Show loading
   document.getElementById('waiting-state').classList.add('d-none');
   document.getElementById('loading-state').classList.remove('d-none');
   document.getElementById('result-card').classList.remove('show');
+  document.getElementById('horas-info').style.display = 'none';
 
   try {
     const resp = await fetch('{{ url_for("control.verificar_qr") }}', {
@@ -326,9 +366,30 @@ async function verifyAlumno(alumnoId) {
 
     // Banner
     const banner = document.getElementById('result-banner');
+    
+    // ⭐ MOSTRAR TIPO DE MOVIMIENTO (ENTRADA o SALIDA)
     if (data.permitido) {
-      banner.innerHTML = '<div class="allow-banner"><i class="bi bi-check-circle-fill me-2"></i>✅ INGRESO PERMITIDO</div>';
-      playBeep(true);
+      let icono = '✅';
+      let clase = 'allow-banner entrada';
+      let mensaje = 'ENTRADA PERMITIDA';
+      
+      if (data.tipo === 'SALIDA') {
+        clase = 'allow-banner salida';
+        mensaje = '✅ SALIDA REGISTRADA';
+        icono = '🚪';
+        playBeep(true);
+      } else if (data.tipo === 'ENTRADA') {
+        clase = 'allow-banner entrada';
+        mensaje = '✅ ENTRADA REGISTRADA';
+        icono = '🚪';
+        playBeep(true);
+      } else {
+        clase = 'allow-banner';
+        mensaje = '✅ INGRESO PERMITIDO';
+        playBeep(true);
+      }
+      
+      banner.innerHTML = `<div class="${clase}">${icono} ${mensaje}</div>`;
     } else {
       banner.innerHTML = `<div class="deny-banner"><i class="bi bi-x-circle-fill me-2"></i>❌ ACCESO DENEGADO<br><small class="fw-normal">${data.razon || 'No autorizado'}</small></div>`;
       playBeep(false);
@@ -344,8 +405,23 @@ async function verifyAlumno(alumnoId) {
 
     document.getElementById('alumno-nombre').textContent = a.nombre;
     document.getElementById('alumno-cedula').textContent = 'CC: ' + a.cedula;
-    document.getElementById('alumno-programa').textContent = a.programa;
-    document.getElementById('alumno-semestre').textContent = a.semestre;
+    document.getElementById('alumno-programa').textContent = a.programa || '—';
+    document.getElementById('alumno-semestre').textContent = a.semestre || '—';
+    document.getElementById('alumno-tipo').textContent = a.tipo_usuario || 'Alumno';
+
+    // ⭐ MOSTRAR HORAS DE ENTRADA Y SALIDA
+    if (data.hora_entrada) {
+      document.getElementById('hora-entrada').textContent = data.hora_entrada;
+      document.getElementById('hora-salida').textContent = data.hora_salida || '--:--';
+      
+      if (data.tiempo_estadia) {
+        document.getElementById('tiempo-estadia').textContent = '⏱ Tiempo: ' + data.tiempo_estadia;
+      } else {
+        document.getElementById('tiempo-estadia').textContent = '';
+      }
+      
+      document.getElementById('horas-info').style.display = 'block';
+    }
 
     document.getElementById('result-card').classList.add('show');
 
@@ -362,6 +438,7 @@ function showError(msg) {
   document.getElementById('result-banner').innerHTML =
     `<div class="deny-banner"><i class="bi bi-exclamation-triangle me-2"></i>${msg}</div>`;
   document.getElementById('alumno-info').innerHTML = '';
+  document.getElementById('horas-info').style.display = 'none';
   document.getElementById('result-card').classList.add('show');
   setTimeout(resetScanner, 5000);
 }
@@ -370,6 +447,7 @@ function resetScanner() {
   document.getElementById('result-card').classList.remove('show');
   document.getElementById('waiting-state').classList.remove('d-none');
   document.getElementById('loading-state').classList.add('d-none');
+  document.getElementById('horas-info').style.display = 'none';
   document.getElementById('manualId').value = '';
   lastScanTime = 0;
 }
@@ -400,7 +478,6 @@ function playBeep(success) {
   } catch(e) {}
 }
 
-// Auto-start camera on load
 window.addEventListener('load', () => {
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
     startCamera();
