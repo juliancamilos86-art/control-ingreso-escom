@@ -10,7 +10,7 @@ from flask_limiter.util import get_remote_address
 from flask_talisman import Talisman
 from flask_wtf.csrf import CSRFProtect
 import cloudinary
-import pytz  # ⭐ NUEVO - Instalar con: pip install pytz
+import pytz
 
 # ─── Zona horaria Colombia ────────────────────────────────────────────────────
 COLOMBIA_TZ = pytz.timezone('America/Bogota')
@@ -67,15 +67,15 @@ def create_app():
         SESSION_COOKIE_SECURE=os.environ.get('FLASK_ENV') == 'production',
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
-        PERMANENT_SESSION_LIFETIME=timedelta(hours=1),  # 1 hora de duración
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=1),
         # ── CSRF ──────────────────────────────────────────────────────────────
         WTF_CSRF_ENABLED=True,
         WTF_CSRF_TIME_LIMIT=3600,
         # ── Uploads ───────────────────────────────────────────────────────────
-        MAX_CONTENT_LENGTH=8 * 1024 * 1024,   # 8 MB max upload
+        MAX_CONTENT_LENGTH=8 * 1024 * 1024,
         # ── Session adicional ─────────────────────────────────────────────────
-        SESSION_REFRESH_EACH_REQUEST=True,  # Renueva la sesión con cada request
-        SESSION_PERMANENT=True,  # Hace que la sesión sea permanente por defecto
+        SESSION_REFRESH_EACH_REQUEST=True,
+        SESSION_PERMANENT=True,
     )
 
     # ── Cloudinary ────────────────────────────────────────────────────────────
@@ -140,6 +140,20 @@ def create_app():
     csrf.exempt(control_bp)
     csrf.exempt(registro_bp)
 
+    # ─── Antes de cada request: limpiar transacciones ──────────────────────
+    @app.before_request
+    def before_request():
+        """Asegura que la transacción esté limpia antes de cada request"""
+        db.session.rollback()
+
+    # ─── Después de cada request: cerrar sesión ─────────────────────────────
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        """Cierra la sesión al final de cada request"""
+        if exception:
+            db.session.rollback()
+        db.session.remove()
+
     # ── Filtro para formatear fechas con zona horaria Colombia ──────────────
     @app.template_filter('datetime_col')
     def format_datetime_col(value):
@@ -148,7 +162,6 @@ def create_app():
             return ''
         if isinstance(value, datetime):
             if value.tzinfo is None:
-                # Si no tiene zona horaria, asumimos que está en UTC y convertimos
                 value = pytz.UTC.localize(value)
             colombia_time = value.astimezone(COLOMBIA_TZ)
             return colombia_time.strftime('%d/%m/%Y %H:%M')
@@ -231,11 +244,9 @@ def _load_env():
 
 def _get_db_url():
     url = os.environ.get('DATABASE_URL', '')
-    # Heroku/Render sometimes give postgres:// which SQLAlchemy 1.4+ rejects
     if url.startswith('postgres://'):
         url = url.replace('postgres://', 'postgresql://', 1)
     if not url:
-        # Fallback SQLite for local dev without any config
         base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         url = f"sqlite:///{os.path.join(base, 'dev.db')}"
         logger.warning("⚠️  DATABASE_URL not set — using local SQLite (dev.db)")
@@ -244,3 +255,4 @@ def _get_db_url():
 
 def _is_postgres():
     return 'postgresql' in os.environ.get('DATABASE_URL', '')
+    
