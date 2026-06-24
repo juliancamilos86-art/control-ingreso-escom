@@ -4,7 +4,7 @@ from flask_login import login_required, current_user
 from functools import wraps
 from app import db, limiter
 from app.models import User, Alumno, Docente, RegistroIngreso, AuditLog
-from app.utils import upload_to_cloudinary, generate_qr_code, delete_from_cloudinary, sanitize
+from app.utils import upload_to_cloudinary, generate_qr_code, generate_qr_code_docente, delete_from_cloudinary, sanitize
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -21,6 +21,19 @@ def admin_required(f):
             return redirect(url_for('auth.login'))
         return f(*args, **kwargs)
     return decorated
+
+
+def role_required(role):
+    """Decorador para verificar rol específico"""
+    def decorator(f):
+        @wraps(f)
+        def decorated(*args, **kwargs):
+            if not current_user.is_authenticated or current_user.role != role:
+                flash('Acceso denegado. No tienes permisos suficientes.', 'danger')
+                return redirect(url_for('auth.login'))
+            return f(*args, **kwargs)
+        return decorated
+    return decorator
 
 
 # ── Dashboard ──────────────────────────────────────────────────────────────────
@@ -276,6 +289,25 @@ def eliminar_docente(docente_id):
     return redirect(url_for('admin.listar_docentes'))
 
 
+# ⭐ GENERAR QR PARA DOCENTE
+@admin_bp.route('/docente/<int:docente_id>/generar-qr', methods=['POST'])
+@login_required
+@admin_required
+def generar_qr_docente(docente_id):
+    """Genera QR para un docente específico"""
+    docente = Docente.query.get_or_404(docente_id)
+    
+    try:
+        docente.qr_code_url = generate_qr_code_docente(docente)
+        db.session.commit()
+        flash(f'✅ QR generado para {docente.nombre_completo}', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'❌ Error al generar QR: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin.listar_docentes'))
+
+
 # ── CONTROL INGRESO USERS ──────────────────────────────────────────────────────
 @admin_bp.route('/control-ingreso')
 @login_required
@@ -340,25 +372,6 @@ def registros():
             pass
     registros = query.order_by(RegistroIngreso.fecha_ingreso.desc()).limit(500).all()
     return render_template('admin/registros.html', registros=registros)
-
-
-@admin_bp.route('/docente/<int:docente_id>/generar-qr', methods=['POST'])
-@login_required
-@role_required('admin')
-def generar_qr_docente(docente_id):
-    """Genera QR para un docente específico"""
-    docente = Docente.query.get_or_404(docente_id)
-    
-    try:
-        from app.utils import generate_qr_code_docente
-        docente.qr_code_url = generate_qr_code_docente(docente)
-        db.session.commit()
-        flash(f'✅ QR generado para {docente.nombre_completo}', 'success')
-    except Exception as e:
-        db.session.rollback()
-        flash(f'❌ Error al generar QR: {str(e)}', 'danger')
-    
-    return redirect(url_for('admin.listar_docentes'))
 
 
 @admin_bp.route('/auditoria')
