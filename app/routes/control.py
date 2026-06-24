@@ -78,20 +78,47 @@ def verificar_qr():
         if not payload:
             return jsonify({'error': 'Datos inválidos'}), 400
         
-        # Intentar encontrar alumno
-        alumno = Alumno.query.filter_by(id=payload).first()
-        if not alumno:
-            alumno = Alumno.query.filter_by(cedula=payload).first()
+        logger.info(f"📱 Payload recibido: {payload}")
+        
+        # ⭐ PROCESAR PAYLOAD - Extraer ID del formato "id:token" o "id:timestamp:mac"
+        alumno_id = None
+        if ':' in payload:
+            parts = payload.split(':')
+            alumno_id = parts[0]  # El primer elemento es el ID
+            logger.info(f"🔍 ID extraído del payload: {alumno_id}")
+        else:
+            alumno_id = payload
+            logger.info(f"🔍 ID directo: {alumno_id}")
+        
+        # Intentar encontrar alumno por ID (convertir a entero)
+        alumno = None
+        try:
+            alumno_id_int = int(alumno_id)
+            alumno = Alumno.query.filter_by(id=alumno_id_int).first()
+        except ValueError:
+            alumno = Alumno.query.filter_by(cedula=alumno_id).first()
         
         if alumno:
+            # Verificar que el payload sea válido (si tiene firma)
+            if ':' in payload:
+                if not alumno.verify_qr_payload(payload):
+                    logger.warning(f"⚠️ Payload inválido para alumno {alumno.id}")
+                    return jsonify({'error': 'QR inválido o expirado'}), 403
             return procesar_ingreso_alumno(alumno)
         
         # Intentar encontrar docente
-        docente = Docente.query.filter_by(id=payload).first()
-        if not docente:
-            docente = Docente.query.filter_by(cedula=payload).first()
+        docente = None
+        try:
+            docente_id_int = int(alumno_id)
+            docente = Docente.query.filter_by(id=docente_id_int).first()
+        except ValueError:
+            docente = Docente.query.filter_by(cedula=alumno_id).first()
         
         if docente:
+            if ':' in payload:
+                if not docente.verify_qr_payload(payload):
+                    logger.warning(f"⚠️ Payload inválido para docente {docente.id}")
+                    return jsonify({'error': 'QR inválido o expirado'}), 403
             return procesar_ingreso_docente(docente)
         
         return jsonify({'error': 'Usuario no encontrado'}), 404
@@ -105,6 +132,9 @@ def verificar_qr():
 def procesar_ingreso_alumno(alumno):
     """Procesa entrada o salida de alumno"""
     try:
+        if not alumno:
+            return jsonify({'error': 'Alumno no encontrado'}), 404
+            
         if alumno.estado != 'Activo':
             return jsonify({
                 'error': 'Alumno inactivo',
@@ -182,6 +212,9 @@ def procesar_ingreso_alumno(alumno):
 def procesar_ingreso_docente(docente):
     """Procesa entrada o salida de docente"""
     try:
+        if not docente:
+            return jsonify({'error': 'Docente no encontrado'}), 404
+            
         if docente.estado != 'Activo':
             return jsonify({
                 'error': 'Docente inactivo',
@@ -262,9 +295,8 @@ def procesar_ingreso_docente(docente):
 def exportar_historial(formato):
     """Exporta el historial de ingresos en Excel o CSV"""
     try:
-        # Obtener fecha del request
         fecha_str = request.args.get('fecha', '')
-        tipo = request.args.get('tipo', 'todos')  # todos, alumnos, docentes
+        tipo = request.args.get('tipo', 'todos')
         
         if fecha_str:
             try:
@@ -280,7 +312,6 @@ def exportar_historial(formato):
             fecha_inicio_utc = None
             fecha_fin_utc = None
         
-        # Obtener registros
         registros = []
         
         if tipo in ['todos', 'alumnos']:
@@ -329,7 +360,6 @@ def exportar_historial(formato):
                     'tiempo': r.tiempo_estadia if not r.esta_dentro else 'En curso'
                 })
         
-        # Ordenar por fecha de ingreso
         registros.sort(key=lambda x: x['fecha_ingreso'], reverse=True)
         
         if formato == 'csv':
@@ -350,7 +380,6 @@ def exportar_csv_historial(registros):
     output = StringIO()
     writer = csv.writer(output, delimiter=';', quoting=csv.QUOTE_ALL)
     
-    # Encabezados
     writer.writerow([
         'ID', 'Tipo', 'Nombre', 'Cédula', 'Programa', 'Semestre/Grado',
         'Fecha Entrada', 'Hora Entrada', 'Fecha Salida', 'Hora Salida',
@@ -391,7 +420,6 @@ def exportar_excel_historial(registros):
     ws = wb.active
     ws.title = 'Historial de Ingresos'
     
-    # Definir estilos
     header_font = Font(name='Segoe UI', size=11, bold=True, color='FFFFFF')
     header_fill = PatternFill(start_color='0D1F4E', end_color='0D1F4E', fill_type='solid')
     header_alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
@@ -403,7 +431,6 @@ def exportar_excel_historial(registros):
         bottom=Side(style='thin', color='CCCCCC')
     )
     
-    # Encabezados
     headers = ['ID', 'Tipo', 'Nombre', 'Cédula', 'Programa', 'Semestre/Grado',
                'Fecha Entrada', 'Hora Entrada', 'Fecha Salida', 'Hora Salida',
                'Tiempo Estadía', 'Estado', 'Autorizado por']
@@ -415,7 +442,6 @@ def exportar_excel_historial(registros):
         cell.alignment = header_alignment
         cell.border = border_style
     
-    # Datos
     for row_idx, r in enumerate(registros, 2):
         ws.cell(row=row_idx, column=1, value=r['id'])
         ws.cell(row=row_idx, column=2, value=r['tipo'])
@@ -431,12 +457,10 @@ def exportar_excel_historial(registros):
         ws.cell(row=row_idx, column=12, value=r['estado'])
         ws.cell(row=row_idx, column=13, value=r['autorizado_por'])
         
-        # Colores según estado
         if r['estado'] == 'Dentro':
             ws.cell(row=row_idx, column=12).fill = PatternFill(start_color='C6EFCE', end_color='C6EFCE', fill_type='solid')
             ws.cell(row=row_idx, column=12).font = Font(color='006100')
     
-    # Ajustar ancho de columnas
     column_widths = {
         'A': 8, 'B': 12, 'C': 30, 'D': 18, 'E': 35, 'F': 18,
         'G': 15, 'H': 12, 'I': 15, 'J': 12, 'K': 15, 'L': 12, 'M': 20
@@ -444,7 +468,6 @@ def exportar_excel_historial(registros):
     for col_letter, width in column_widths.items():
         ws.column_dimensions[col_letter].width = width
     
-    # Crear tabla con formato
     table_ref = f"A1:{get_column_letter(len(headers))}{len(registros) + 1}"
     table = Table(displayName="HistorialIngresos", ref=table_ref)
     table.tableStyleInfo = TableStyleInfo(
@@ -456,7 +479,6 @@ def exportar_excel_historial(registros):
     )
     ws.add_table(table)
     
-    # Subir el archivo
     fecha_str = datetime.now(COLOMBIA_TZ).strftime('%Y%m%d_%H%M')
     output = BytesIO()
     wb.save(output)
@@ -479,7 +501,6 @@ def exportar_alumnos(formato):
         
         datos = []
         for a in alumnos:
-            # Contar ingresos
             total_ingresos = RegistroIngreso.query.filter_by(alumno_id=a.id).count()
             ingresos_hoy = RegistroIngreso.query.filter(
                 RegistroIngreso.alumno_id == a.id,
@@ -584,7 +605,6 @@ def exportar_excel_alumnos(datos):
         ws.cell(row=row_idx, column=13, value=d['actualmente'])
         ws.cell(row=row_idx, column=14, value=format_colombia_datetime(d['created_at'], '%d/%m/%Y %H:%M'))
         
-        # Colorear según estado
         if d['estado'] == 'Activo':
             ws.cell(row=row_idx, column=9).fill = PatternFill(start_color='C6EFCE', end_color='C6EFCE', fill_type='solid')
         else:
