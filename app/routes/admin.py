@@ -357,7 +357,7 @@ def toggle_control(user_id):
     return redirect(url_for('admin.listar_control'))
 
 
-# ── REGISTROS & AUDIT ──────────────────────────────────────────────────────────
+# ── REGISTROS CON FILTROS MEJORADOS ──────────────────────────────────────────
 @admin_bp.route('/registros')
 @login_required
 @admin_required
@@ -368,8 +368,12 @@ def registros():
     
     registros = []
     
-    # Obtener registros de alumnos
+    # ============================================================
+    # REGISTROS DE ALUMNOS
+    # ============================================================
     query_alumnos = RegistroIngreso.query
+    
+    # Filtro por fecha
     if fecha_str:
         try:
             fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
@@ -377,12 +381,13 @@ def registros():
         except ValueError:
             pass
     
+    # Filtro por estado (dentro/fuera)
     if estado == 'dentro':
         query_alumnos = query_alumnos.filter(RegistroIngreso.fecha_salida.is_(None))
     elif estado == 'fuera':
         query_alumnos = query_alumnos.filter(RegistroIngreso.fecha_salida.isnot(None))
     
-    # Si el tipo es 'todos' o 'alumnos'
+    # Obtener registros de alumnos
     if tipo in ['todos', 'alumnos']:
         registros_alumnos = query_alumnos.order_by(RegistroIngreso.fecha_ingreso.desc()).limit(500).all()
         for r in registros_alumnos:
@@ -401,9 +406,12 @@ def registros():
                 'tiempo': r.tiempo_estadia if r.fecha_salida else 'En curso'
             })
     
-    # Si el tipo es 'todos' o 'docentes'
+    # ============================================================
+    # REGISTROS DE DOCENTES
+    # ============================================================
     if tipo in ['todos', 'docentes']:
         query_docentes = RegistroIngresoDocente.query
+        
         if fecha_str:
             try:
                 fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
@@ -433,7 +441,7 @@ def registros():
                 'tiempo': r.tiempo_estadia if r.fecha_salida else 'En curso'
             })
     
-    # Ordenar por fecha de ingreso
+    # Ordenar por fecha de ingreso (más reciente primero)
     registros.sort(key=lambda x: x['fecha_ingreso'], reverse=True)
     
     return render_template('admin/registros.html', registros=registros)
