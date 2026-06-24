@@ -206,10 +206,10 @@
   </div>
 </div>
 
-<!-- Últimos ingresos -->
+<!-- Últimos ingresos con entrada/salida -->
 <div class="card">
   <div class="card-header card-header-orange d-flex justify-content-between align-items-center">
-    <span><i class="bi bi-clock-history me-2"></i>Últimos Ingresos Registrados</span>
+    <span><i class="bi bi-clock-history me-2"></i>Últimos Movimientos Registrados</span>
     <a href="{{ url_for('admin.registros') }}" class="btn btn-sm btn-light">Ver todos</a>
   </div>
   <div class="card-body p-0">
@@ -218,32 +218,74 @@
       <table class="table table-hover mb-0">
         <thead class="table-light">
           <tr>
-            <th>Alumno</th>
+            <th>#</th>
+            <th>Tipo</th>
+            <th>Nombre</th>
             <th>Cédula</th>
             <th>Programa</th>
-            <th>Fecha/Hora</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Tiempo</th>
+            <th>Estado</th>
             <th>Autorizado por</th>
           </tr>
         </thead>
         <tbody>
           {% for r in ultimos_ingresos %}
-          <tr>
+          <tr class="align-middle {% if r.esta_dentro %}table-success{% endif %}">
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td>
+              <span class="badge {% if r.alumno %}bg-warning{% else %}bg-primary{% endif %}">
+                {{ 'Alumno' if r.alumno else 'Docente' }}
+              </span>
+            </td>
             <td>
               <div class="d-flex align-items-center gap-2">
-                {% if r.alumno.foto_url %}
+                {% if r.alumno and r.alumno.foto_url %}
                   <img src="{{ r.alumno.foto_url }}" class="rounded-circle" width="32" height="32" style="object-fit:cover">
+                {% elif r.docente and r.docente.foto_url %}
+                  <img src="{{ r.docente.foto_url }}" class="rounded-circle" width="32" height="32" style="object-fit:cover">
                 {% else %}
                   <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width:32px;height:32px">
                     <i class="bi bi-person text-muted small"></i>
                   </div>
                 {% endif %}
-                <span class="fw-medium">{{ r.alumno.nombre_completo }}</span>
+                <span class="fw-medium small">{{ r.alumno.nombre_completo if r.alumno else r.docente.nombre_completo }}</span>
               </div>
             </td>
-            <td class="text-muted small">{{ r.alumno.cedula }}</td>
-            <td class="small">{{ r.alumno.programa or '—' }}</td>
-            <td class="small"><i class="bi bi-clock me-1 text-success"></i>{{ r.fecha_ingreso.strftime('%d/%m/%Y %H:%M') }}</td>
-            <td class="text-muted small">{{ r.autorizado_por or '—' }}</td>
+            <td class="small text-muted">{{ r.alumno.cedula if r.alumno else r.docente.cedula }}</td>
+            <td class="small">{{ r.alumno.programa if r.alumno else r.docente.area or '—' }}</td>
+            <td class="small">
+              <span class="badge bg-success">
+                <i class="bi bi-box-arrow-in-right me-1"></i>{{ r.fecha_ingreso|datetime_hour }}
+              </span>
+              <br><small class="text-muted">{{ r.fecha_ingreso|datetime_short }}</small>
+            </td>
+            <td class="small">
+              {% if r.fecha_salida %}
+                <span class="badge bg-danger">
+                  <i class="bi bi-box-arrow-right me-1"></i>{{ r.fecha_salida|datetime_hour }}
+                </span>
+                <br><small class="text-muted">{{ r.fecha_salida|datetime_short }}</small>
+              {% else %}
+                <span class="badge bg-warning text-dark">En curso</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if r.fecha_salida %}
+                {{ r.tiempo_estadia }}
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.esta_dentro %}
+                <span class="badge bg-success">🟢 Dentro</span>
+              {% else %}
+                <span class="badge bg-secondary">🔴 Fuera</span>
+              {% endif %}
+            </td>
+            <td class="small text-muted">{{ r.autorizado_por or '—' }}</td>
           </tr>
           {% endfor %}
         </tbody>
