@@ -342,6 +342,25 @@ def registros():
     return render_template('admin/registros.html', registros=registros)
 
 
+@admin_bp.route('/docente/<int:docente_id>/generar-qr', methods=['POST'])
+@login_required
+@role_required('admin')
+def generar_qr_docente(docente_id):
+    """Genera QR para un docente específico"""
+    docente = Docente.query.get_or_404(docente_id)
+    
+    try:
+        from app.utils import generate_qr_code_docente
+        docente.qr_code_url = generate_qr_code_docente(docente)
+        db.session.commit()
+        flash(f'✅ QR generado para {docente.nombre_completo}', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'❌ Error al generar QR: {str(e)}', 'danger')
+    
+    return redirect(url_for('admin.listar_docentes'))
+
+
 @admin_bp.route('/auditoria')
 @login_required
 @admin_required
