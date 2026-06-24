@@ -3,7 +3,7 @@ from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 from functools import wraps
 from app import db, limiter
-from app.models import User, Alumno, Docente, RegistroIngreso, AuditLog
+from app.models import User, Alumno, Docente, RegistroIngreso, RegistroIngresoDocente, AuditLog
 from app.utils import upload_to_cloudinary, generate_qr_code, generate_qr_code_docente, delete_from_cloudinary, sanitize
 from datetime import datetime
 
@@ -363,14 +363,79 @@ def toggle_control(user_id):
 @admin_required
 def registros():
     fecha_str = request.args.get('fecha', '')
-    query = RegistroIngreso.query
+    tipo = request.args.get('tipo', 'todos')
+    estado = request.args.get('estado', 'todos')
+    
+    registros = []
+    
+    # Obtener registros de alumnos
+    query_alumnos = RegistroIngreso.query
     if fecha_str:
         try:
             fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
-            query = query.filter(db.func.date(RegistroIngreso.fecha_ingreso) == fecha)
+            query_alumnos = query_alumnos.filter(db.func.date(RegistroIngreso.fecha_ingreso) == fecha)
         except ValueError:
             pass
-    registros = query.order_by(RegistroIngreso.fecha_ingreso.desc()).limit(500).all()
+    
+    if estado == 'dentro':
+        query_alumnos = query_alumnos.filter(RegistroIngreso.fecha_salida.is_(None))
+    elif estado == 'fuera':
+        query_alumnos = query_alumnos.filter(RegistroIngreso.fecha_salida.isnot(None))
+    
+    # Si el tipo es 'todos' o 'alumnos'
+    if tipo in ['todos', 'alumnos']:
+        registros_alumnos = query_alumnos.order_by(RegistroIngreso.fecha_ingreso.desc()).limit(500).all()
+        for r in registros_alumnos:
+            registros.append({
+                'id': r.id,
+                'tipo': 'Alumno',
+                'nombre': r.alumno.nombre_completo if r.alumno else '—',
+                'cedula': r.alumno.cedula if r.alumno else '—',
+                'programa': r.alumno.programa if r.alumno else '—',
+                'semestre': r.alumno.semestre if r.alumno else '—',
+                'foto_url': r.alumno.foto_url if r.alumno else None,
+                'fecha_ingreso': r.fecha_ingreso,
+                'fecha_salida': r.fecha_salida,
+                'autorizado_por': r.autorizado_por or '—',
+                'estado': 'Dentro' if r.esta_dentro else 'Fuera',
+                'tiempo': r.tiempo_estadia if r.fecha_salida else 'En curso'
+            })
+    
+    # Si el tipo es 'todos' o 'docentes'
+    if tipo in ['todos', 'docentes']:
+        query_docentes = RegistroIngresoDocente.query
+        if fecha_str:
+            try:
+                fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
+                query_docentes = query_docentes.filter(db.func.date(RegistroIngresoDocente.fecha_ingreso) == fecha)
+            except ValueError:
+                pass
+        
+        if estado == 'dentro':
+            query_docentes = query_docentes.filter(RegistroIngresoDocente.fecha_salida.is_(None))
+        elif estado == 'fuera':
+            query_docentes = query_docentes.filter(RegistroIngresoDocente.fecha_salida.isnot(None))
+        
+        registros_docentes = query_docentes.order_by(RegistroIngresoDocente.fecha_ingreso.desc()).limit(500).all()
+        for r in registros_docentes:
+            registros.append({
+                'id': r.id,
+                'tipo': 'Docente',
+                'nombre': r.docente.nombre_completo if r.docente else '—',
+                'cedula': r.docente.cedula if r.docente else '—',
+                'programa': r.docente.area if r.docente else '—',
+                'semestre': r.docente.grado_militar if r.docente else '—',
+                'foto_url': r.docente.foto_url if r.docente else None,
+                'fecha_ingreso': r.fecha_ingreso,
+                'fecha_salida': r.fecha_salida,
+                'autorizado_por': r.autorizado_por or '—',
+                'estado': 'Dentro' if r.esta_dentro else 'Fuera',
+                'tiempo': r.tiempo_estadia if r.fecha_salida else 'En curso'
+            })
+    
+    # Ordenar por fecha de ingreso
+    registros.sort(key=lambda x: x['fecha_ingreso'], reverse=True)
+    
     return render_template('admin/registros.html', registros=registros)
 
 
