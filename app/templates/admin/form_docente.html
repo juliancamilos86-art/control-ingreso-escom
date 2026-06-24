@@ -15,7 +15,7 @@
       </div>
       <div class="card-body">
         <form method="POST" enctype="multipart/form-data">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
           <div class="text-center mb-4">
             {% if docente and docente.foto_url %}
@@ -33,6 +33,50 @@
               <input type="file" name="foto" id="fotoInput" class="d-none" accept="image/*">
             </div>
           </div>
+
+          <!-- ⭐ SECCIÓN QR - SOLO VISIBLE EN EDICIÓN -->
+          {% if docente %}
+          <div class="card mb-3 bg-light">
+            <div class="card-body">
+              <div class="d-flex align-items-center justify-content-between">
+                <div>
+                  <h6 class="fw-bold mb-1">
+                    <i class="bi bi-qr-code me-2" style="color:#E87722"></i>Código QR del Docente
+                  </h6>
+                  <small class="text-muted">Escanea este código para registrar entrada/salida</small>
+                </div>
+                <div class="text-center">
+                  {% if docente.qr_code_url %}
+                    <img src="{{ docente.qr_code_url }}" 
+                         alt="QR Docente" 
+                         style="width:80px; height:80px; border:2px solid #0d1f4e; border-radius:8px; padding:4px; background:white;">
+                    <div class="mt-1">
+                      <a href="{{ docente.qr_code_url }}" 
+                         download="qr_docente_{{ docente.cedula }}.png" 
+                         class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-download me-1"></i>Descargar
+                      </a>
+                      <a href="#" onclick="window.open('{{ docente.qr_code_url }}', '_blank')" 
+                         class="btn btn-sm btn-outline-secondary">
+                        <i class="bi bi-arrows-fullscreen me-1"></i>Ver
+                      </a>
+                    </div>
+                  {% else %}
+                    <div class="d-flex align-items-center justify-content-center" 
+                         style="width:80px; height:80px; border:2px dashed #0d1f4e; border-radius:8px; background:#f8f9fa; margin:0 auto;">
+                      <i class="bi bi-qr-code fs-1 text-muted"></i>
+                    </div>
+                    <div class="mt-1">
+                      <a href="{{ url_for('docente.generar_qr') }}" class="btn btn-sm btn-success">
+                        <i class="bi bi-plus-circle me-1"></i>Generar QR
+                      </a>
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
 
           <div class="row g-3">
             <div class="col-md-6">
@@ -60,6 +104,9 @@
               <input type="text" name="cedula" class="form-control"
                      value="{{ docente.cedula if docente else '' }}"
                      {{ 'readonly' if docente else 'required' }}>
+              {% if docente %}
+                <small class="text-muted">La cédula no se puede modificar.</small>
+              {% endif %}
             </div>
             <div class="col-md-6">
               <label class="form-label fw-medium">Celular</label>
