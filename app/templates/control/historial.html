@@ -1,44 +1,98 @@
 {% extends "base.html" %}
 {% block title %}Historial de Hoy - Control{% endblock %}
 {% block content %}
-<div class="page-header d-flex justify-content-between align-items-center">
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
   <div>
     <h1><i class="bi bi-clock-history me-2" style="color:#E87722"></i>Ingresos de Hoy</h1>
     <div class="subtitle">{{ hoy.strftime('%A, %d de %B de %Y') }} · {{ registros|length }} ingreso(s)</div>
   </div>
-  <a href="{{ url_for('control.scanner') }}" class="btn btn-escom">
-    <i class="bi bi-qr-code-scan me-1"></i>Ir al Escáner
-  </a>
+  <div class="d-flex gap-2">
+    <!-- Botones de exportación -->
+    <div class="dropdown">
+      <button class="btn btn-success dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        <i class="bi bi-download me-1"></i>Exportar
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('control.exportar_historial', formato='excel') }}">
+          <i class="bi bi-file-earmark-excel text-success me-2"></i>Excel (.xlsx)
+        </a></li>
+        <li><a class="dropdown-item" href="{{ url_for('control.exportar_historial', formato='csv') }}">
+          <i class="bi bi-file-earmark-text text-primary me-2"></i>CSV (.csv)
+        </a></li>
+      </ul>
+    </div>
+    <a href="{{ url_for('control.scanner') }}" class="btn btn-escom">
+      <i class="bi bi-qr-code-scan me-1"></i>Ir al Escáner
+    </a>
+  </div>
 </div>
 
 <div class="card">
   <div class="card-body p-0">
     {% if registros %}
     <div class="table-responsive">
-      <table class="table table-hover mb-0">
+      <table class="table table-hover mb-0" id="tablaHistorial">
         <thead class="table-light">
-          <tr><th>#</th><th>Alumno</th><th>Cédula</th><th>Programa</th><th>Hora</th></tr>
+          <tr>
+            <th>#</th>
+            <th>Tipo</th>
+            <th>Nombre</th>
+            <th>Cédula</th>
+            <th>Programa</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Estado</th>
+            <th>Tiempo</th>
+          </tr>
         </thead>
         <tbody>
           {% for r in registros %}
           <tr class="align-middle">
             <td class="text-muted small">{{ loop.index }}</td>
             <td>
+              <span class="badge {% if r.alumno %}bg-warning{% else %}bg-primary{% endif %}">
+                {{ 'Alumno' if r.alumno else 'Docente' }}
+              </span>
+            </td>
+            <td>
               <div class="d-flex align-items-center gap-2">
-                {% if r.alumno.foto_url %}
+                {% if r.alumno and r.alumno.foto_url %}
                   <img src="{{ r.alumno.foto_url }}" class="rounded-circle" width="36" height="36" style="object-fit:cover">
+                {% elif r.docente and r.docente.foto_url %}
+                  <img src="{{ r.docente.foto_url }}" class="rounded-circle" width="36" height="36" style="object-fit:cover">
                 {% else %}
                   <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width:36px;height:36px">
                     <i class="bi bi-person text-muted"></i>
                   </div>
                 {% endif %}
-                <span class="fw-medium small">{{ r.alumno.nombre_completo }}</span>
+                <span class="fw-medium small">{{ r.alumno.nombre_completo if r.alumno else r.docente.nombre_completo }}</span>
               </div>
             </td>
-            <td class="small text-muted">{{ r.alumno.cedula }}</td>
-            <td class="small">{{ r.alumno.programa or '—' }}</td>
+            <td class="small text-muted">{{ r.alumno.cedula if r.alumno else r.docente.cedula }}</td>
+            <td class="small">{{ r.alumno.programa or r.docente.area or '—' }}</td>
             <td>
-              <span class="badge bg-success">{{ r.fecha_ingreso.strftime('%H:%M') }}</span>
+              <span class="badge bg-success">{{ r.fecha_ingreso|datetime_hour }}</span>
+            </td>
+            <td>
+              {% if r.fecha_salida %}
+                <span class="badge bg-danger">{{ r.fecha_salida|datetime_hour }}</span>
+              {% else %}
+                <span class="badge bg-warning text-dark">En curso</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if r.esta_dentro %}
+                <span class="badge bg-success">🟢 Dentro</span>
+              {% else %}
+                <span class="badge bg-secondary">🔴 Fuera</span>
+              {% endif %}
+            </td>
+            <td class="small">
+              {% if r.fecha_salida %}
+                {{ r.tiempo_estadia }}
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
             </td>
           </tr>
           {% endfor %}
