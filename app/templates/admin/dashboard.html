@@ -1,159 +1,49 @@
-{% extends "base.html" %}
-{% block title %}Dashboard Admin - ESCOM{% endblock %}
-{% block content %}
-
-<div class="page-header d-flex align-items-center justify-content-between">
-  <div>
-    <h1><i class="bi bi-speedometer2 me-2" style="color:#E87722"></i>Panel de Administración</h1>
-    <div class="subtitle">IU CEDOC · Escuela de Comunicaciones Militares</div>
+<!-- En el dashboard, agrega botones de exportación -->
+<div class="card mt-3">
+  <div class="card-header card-header-escom">
+    <i class="bi bi-download me-2"></i>Exportar Datos
   </div>
-  <div class="text-white-50 small d-none d-md-block">
-    <i class="bi bi-calendar3 me-1"></i>
-    <span id="fechaHoy"></span>
-  </div>
-</div>
-
-<!-- Stats -->
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3">
-    <div class="card stat-card h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <div class="text-muted small">Alumnos</div>
-            <div class="fs-2 fw-bold" style="color:#E87722">{{ total_alumnos }}</div>
-          </div>
-          <div class="fs-1 text-warning opacity-25"><i class="bi bi-mortarboard"></i></div>
-        </div>
-        <a href="{{ url_for('admin.listar_alumnos') }}" class="small text-decoration-none" style="color:#E87722">Ver todos →</a>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2">
+      <div class="btn-group">
+        <button class="btn btn-success dropdown-toggle" data-bs-toggle="dropdown">
+          <i class="bi bi-mortarboard me-1"></i>Alumnos
+        </button>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_alumnos', formato='excel') }}">
+            <i class="bi bi-file-earmark-excel text-success me-2"></i>Excel
+          </a></li>
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_alumnos', formato='csv') }}">
+            <i class="bi bi-file-earmark-text text-primary me-2"></i>CSV
+          </a></li>
+        </ul>
       </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card stat-card navy h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <div class="text-muted small">Docentes</div>
-            <div class="fs-2 fw-bold" style="color:#0d1f4e">{{ total_docentes }}</div>
-          </div>
-          <div class="fs-1 opacity-10" style="color:#0d1f4e"><i class="bi bi-person-badge"></i></div>
-        </div>
-        <a href="{{ url_for('admin.listar_docentes') }}" class="small text-decoration-none" style="color:#0d1f4e">Ver todos →</a>
+      <div class="btn-group">
+        <button class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown">
+          <i class="bi bi-person-badge me-1"></i>Docentes
+        </button>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_docentes', formato='excel') }}">
+            <i class="bi bi-file-earmark-excel text-success me-2"></i>Excel
+          </a></li>
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_docentes', formato='csv') }}">
+            <i class="bi bi-file-earmark-text text-primary me-2"></i>CSV
+          </a></li>
+        </ul>
       </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card stat-card green h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <div class="text-muted small">Ingresos Hoy</div>
-            <div class="fs-2 fw-bold text-success">{{ ingresos_hoy }}</div>
-          </div>
-          <div class="fs-1 text-success opacity-25"><i class="bi bi-door-open"></i></div>
-        </div>
-        <a href="{{ url_for('admin.registros') }}" class="small text-success text-decoration-none">Ver registros →</a>
-      </div>
-    </div>
-  </div>
-  <div class="col-6 col-md-3">
-    <div class="card stat-card purple h-100">
-      <div class="card-body">
-        <div class="d-flex align-items-center justify-content-between">
-          <div>
-            <div class="text-muted small">Total Usuarios</div>
-            <div class="fs-2 fw-bold text-purple" style="color:#6610f2">{{ total_usuarios }}</div>
-          </div>
-          <div class="fs-1 opacity-10" style="color:#6610f2"><i class="bi bi-people"></i></div>
-        </div>
-        <span class="small text-muted">Sistema activo</span>
+      <div class="btn-group">
+        <button class="btn btn-warning dropdown-toggle" data-bs-toggle="dropdown">
+          <i class="bi bi-clock-history me-1"></i>Historial
+        </button>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_historial', formato='excel') }}">
+            <i class="bi bi-file-earmark-excel text-success me-2"></i>Excel
+          </a></li>
+          <li><a class="dropdown-item" href="{{ url_for('control.exportar_historial', formato='csv') }}">
+            <i class="bi bi-file-earmark-text text-primary me-2"></i>CSV
+          </a></li>
+        </ul>
       </div>
     </div>
   </div>
 </div>
-
-<!-- Quick actions -->
-<div class="row g-3 mb-4">
-  <div class="col-12">
-    <div class="card">
-      <div class="card-header card-header-escom">
-        <i class="bi bi-lightning-charge me-2"></i>Acciones Rápidas
-      </div>
-      <div class="card-body">
-        <div class="d-flex flex-wrap gap-2">
-          <a href="{{ url_for('admin.nuevo_alumno') }}" class="btn btn-escom">
-            <i class="bi bi-person-plus me-1"></i>Nuevo Alumno
-          </a>
-          <a href="{{ url_for('admin.nuevo_docente') }}" class="btn btn-navy">
-            <i class="bi bi-person-plus me-1"></i>Nuevo Docente
-          </a>
-          <a href="{{ url_for('admin.nuevo_control') }}" class="btn btn-outline-success">
-            <i class="bi bi-shield-plus me-1"></i>Usuario Control
-          </a>
-          <a href="{{ url_for('admin.registros') }}" class="btn btn-outline-secondary">
-            <i class="bi bi-journal-text me-1"></i>Ver Registros
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Últimos ingresos -->
-<div class="card">
-  <div class="card-header card-header-orange d-flex justify-content-between align-items-center">
-    <span><i class="bi bi-clock-history me-2"></i>Últimos Ingresos Registrados</span>
-    <a href="{{ url_for('admin.registros') }}" class="btn btn-sm btn-light">Ver todos</a>
-  </div>
-  <div class="card-body p-0">
-    {% if ultimos_ingresos %}
-    <div class="table-responsive">
-      <table class="table table-hover mb-0">
-        <thead class="table-light">
-          <tr>
-            <th>Alumno</th>
-            <th>Cédula</th>
-            <th>Programa</th>
-            <th>Fecha/Hora</th>
-            <th>Autorizado por</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for r in ultimos_ingresos %}
-          <tr>
-            <td>
-              <div class="d-flex align-items-center gap-2">
-                {% if r.alumno.foto_url %}
-                  <img src="{{ r.alumno.foto_url }}" class="rounded-circle" width="32" height="32" style="object-fit:cover">
-                {% else %}
-                  <div class="rounded-circle bg-light d-flex align-items-center justify-content-center" style="width:32px;height:32px">
-                    <i class="bi bi-person text-muted small"></i>
-                  </div>
-                {% endif %}
-                <span class="fw-medium">{{ r.alumno.nombre_completo }}</span>
-              </div>
-            </td>
-            <td class="text-muted small">{{ r.alumno.cedula }}</td>
-            <td class="small">{{ r.alumno.programa or '—' }}</td>
-            <td class="small"><i class="bi bi-clock me-1 text-success"></i>{{ r.fecha_ingreso.strftime('%d/%m/%Y %H:%M') }}</td>
-            <td class="text-muted small">{{ r.autorizado_por or '—' }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-    {% else %}
-    <div class="text-center py-4 text-muted">
-      <i class="bi bi-inbox fs-1 d-block mb-2"></i>No hay registros todavía.
-    </div>
-    {% endif %}
-  </div>
-</div>
-
-<script>
-document.getElementById('fechaHoy').textContent = new Date().toLocaleDateString('es-CO', {
-  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-});
-</script>
-{% endblock %}
