@@ -1,9 +1,13 @@
 from app import db, login_manager
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime
+from datetime import datetime, timedelta
 import secrets
 import hashlib
+import base64
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 
 class User(UserMixin, db.Model):
@@ -14,13 +18,16 @@ class User(UserMixin, db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     role          = db.Column(db.String(30), nullable=False)
     activo        = db.Column(db.Boolean, default=True, nullable=False)
-    # Security fields
+    
+    # 🔐 Seguridad mejorada
     failed_logins      = db.Column(db.Integer, default=0, nullable=False)
     locked_until       = db.Column(db.DateTime, nullable=True)
     last_login         = db.Column(db.DateTime, nullable=True)
     last_login_ip      = db.Column(db.String(45), nullable=True)
     password_changed   = db.Column(db.DateTime, default=datetime.utcnow)
-    session_token      = db.Column(db.String(64), nullable=True)   # rotating token
+    session_token      = db.Column(db.String(64), nullable=True)
+    two_factor_secret  = db.Column(db.String(32), nullable=True)  # ⭐ Para 2FA
+    two_factor_enabled = db.Column(db.Boolean, default=False)     # ⭐ 2FA activado
     created_at         = db.Column(db.DateTime, default=datetime.utcnow)
 
     alumno  = db.relationship('Alumno',  back_populates='user', uselist=False, cascade='all, delete-orphan')
@@ -28,7 +35,7 @@ class User(UserMixin, db.Model):
     audit_logs = db.relationship('AuditLog', back_populates='user', cascade='all, delete-orphan')
 
     def set_password(self, password):
-        """Hash with scrypt via Werkzeug (very secure)."""
+        """Hash con scrypt (muy seguro)"""
         self.password_hash = generate_password_hash(
             password, method='scrypt', salt_length=16
         )
@@ -46,9 +53,12 @@ class User(UserMixin, db.Model):
 
     def register_failed_login(self):
         self.failed_logins += 1
-        # Lock after 5 failed attempts for 15 minutes
-        from datetime import timedelta
-        if self.failed_logins >= 5:
+        # Bloqueo progresivo: 5 fallos = 15min, 10 fallos = 1h, 20 fallos = 24h
+        if self.failed_logins >= 20:
+            self.locked_until = datetime.utcnow() + timedelta(hours=24)
+        elif self.failed_logins >= 10:
+            self.locked_until = datetime.utcnow() + timedelta(hours=1)
+        elif self.failed_logins >= 5:
             self.locked_until = datetime.utcnow() + timedelta(minutes=15)
 
     def register_success_login(self, ip=None):
@@ -56,11 +66,17 @@ class User(UserMixin, db.Model):
         self.locked_until = None
         self.last_login = datetime.utcnow()
         self.last_login_ip = ip
+        # Rotación de token de sesión
         self.session_token = secrets.token_hex(32)
 
     def get_id(self):
-        """Flask-Login: include rotating token so old sessions are invalidated."""
+        """Flask-Login: token rotativo para invalidar sesiones antiguas"""
         return f"{self.id}:{self.session_token or ''}"
+
+    def generate_2fa_secret(self):
+        """Genera secreto para autenticación de dos factores"""
+        self.two_factor_secret = secrets.token_hex(16)
+        self.two_factor_enabled = True
 
     def __repr__(self):
         return f'<User {self.email} [{self.role}]>'
@@ -92,7 +108,8 @@ class Alumno(db.Model):
     foto_url        = db.Column(db.String(500))
     foto_public_id  = db.Column(db.String(200))
     qr_code_url     = db.Column(db.String(500))
-    qr_secret       = db.Column(db.String(64))   # HMAC secret for QR validation
+    qr_secret       = db.Column(db.String(64))
+    qr_expires_at   = db.Column(db.DateTime, nullable=True)  # ⭐ QR con expiración
     estado          = db.Column(db.String(20), default='Activo')
     created_at      = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at      = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -105,31 +122,43 @@ class Alumno(db.Model):
         return f'{self.nombres} {self.apellidos}'
 
     def generate_qr_secret(self):
+        """Genera secreto único para QR con expiración"""
         self.qr_secret = secrets.token_hex(32)
+        self.qr_expires_at = datetime.utcnow() + timedelta(days=30)  # QR válido 30 días
 
     def get_qr_payload(self):
-        """Returns a signed payload: id:hmac so QR cannot be forged."""
+        """Payload firmado con HMAC y timestamp para evitar reutilización"""
         if not self.qr_secret:
             self.generate_qr_secret()
-        mac = hashlib.sha256(f"{self.id}:{self.qr_secret}".encode()).hexdigest()[:16]
-        return f"{self.id}:{mac}"
+        timestamp = int(datetime.utcnow().timestamp())
+        data = f"{self.id}:{timestamp}:{self.qr_secret}"
+        mac = hashlib.sha256(data.encode()).hexdigest()[:16]
+        return f"{self.id}:{timestamp}:{mac}"
 
     def verify_qr_payload(self, payload):
+        """Verifica payload del QR con validación de timestamp"""
         try:
             parts = payload.split(':')
-            if len(parts) != 2:
+            if len(parts) != 3:
                 return False
-            aid, mac = parts
+            aid, timestamp, mac = parts
+            
+            # Verificar que no haya expirado (máximo 5 minutos de diferencia)
+            qr_time = datetime.fromtimestamp(int(timestamp))
+            if abs((datetime.utcnow() - qr_time).total_seconds()) > 300:  # 5 minutos
+                return False
+            
             if int(aid) != self.id:
                 return False
-            expected = hashlib.sha256(f"{self.id}:{self.qr_secret}".encode()).hexdigest()[:16]
+            
+            data = f"{self.id}:{timestamp}:{self.qr_secret}"
+            expected = hashlib.sha256(data.encode()).hexdigest()[:16]
             return secrets.compare_digest(mac, expected)
         except Exception:
             return False
 
     @property
     def tiene_ingreso_activo(self):
-        """Verifica si el alumno tiene un ingreso activo (sin salida)"""
         return RegistroIngreso.query.filter(
             RegistroIngreso.alumno_id == self.id,
             RegistroIngreso.fecha_salida.is_(None)
@@ -137,7 +166,6 @@ class Alumno(db.Model):
 
     @property
     def ingreso_activo(self):
-        """Retorna el ingreso activo (sin salida) si existe"""
         return RegistroIngreso.query.filter(
             RegistroIngreso.alumno_id == self.id,
             RegistroIngreso.fecha_salida.is_(None)
@@ -160,15 +188,71 @@ class Docente(db.Model):
     grado_militar   = db.Column(db.String(50))
     foto_url        = db.Column(db.String(500))
     foto_public_id  = db.Column(db.String(200))
+    qr_code_url     = db.Column(db.String(500))
+    qr_secret       = db.Column(db.String(64))
+    qr_expires_at   = db.Column(db.DateTime, nullable=True)  # ⭐ QR con expiración
     estado          = db.Column(db.String(20), default='Activo')
     created_at      = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at      = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     user = db.relationship('User', back_populates='docente')
+    ingresos = db.relationship('RegistroIngresoDocente', back_populates='docente', cascade='all, delete-orphan')
 
     @property
     def nombre_completo(self):
         return f'{self.nombres} {self.apellidos}'
+
+    def generate_qr_secret(self):
+        """Genera secreto único para QR con expiración"""
+        self.qr_secret = secrets.token_hex(32)
+        self.qr_expires_at = datetime.utcnow() + timedelta(days=30)
+
+    def get_qr_payload(self):
+        """Payload firmado con HMAC y timestamp"""
+        if not self.qr_secret:
+            self.generate_qr_secret()
+        timestamp = int(datetime.utcnow().timestamp())
+        data = f"{self.id}:{timestamp}:{self.qr_secret}"
+        mac = hashlib.sha256(data.encode()).hexdigest()[:16]
+        return f"{self.id}:{timestamp}:{mac}"
+
+    def verify_qr_payload(self, payload):
+        """Verifica payload del QR con validación de timestamp"""
+        try:
+            parts = payload.split(':')
+            if len(parts) != 3:
+                return False
+            did, timestamp, mac = parts
+            
+            qr_time = datetime.fromtimestamp(int(timestamp))
+            if abs((datetime.utcnow() - qr_time).total_seconds()) > 300:
+                return False
+            
+            if int(did) != self.id:
+                return False
+            
+            data = f"{self.id}:{timestamp}:{self.qr_secret}"
+            expected = hashlib.sha256(data.encode()).hexdigest()[:16]
+            return secrets.compare_digest(mac, expected)
+        except Exception:
+            return False
+
+    @property
+    def tiene_ingreso_activo(self):
+        return RegistroIngresoDocente.query.filter(
+            RegistroIngresoDocente.docente_id == self.id,
+            RegistroIngresoDocente.fecha_salida.is_(None)
+        ).first() is not None
+
+    @property
+    def ingreso_activo(self):
+        return RegistroIngresoDocente.query.filter(
+            RegistroIngresoDocente.docente_id == self.id,
+            RegistroIngresoDocente.fecha_salida.is_(None)
+        ).first()
+
+    def __repr__(self):
+        return f'<Docente {self.nombre_completo}>'
 
 
 class RegistroIngreso(db.Model):
@@ -177,26 +261,29 @@ class RegistroIngreso(db.Model):
     id              = db.Column(db.Integer, primary_key=True)
     alumno_id       = db.Column(db.Integer, db.ForeignKey('alumnos.id'), nullable=False, index=True)
     fecha_ingreso   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
-    fecha_salida    = db.Column(db.DateTime, nullable=True)  # ⭐ NUEVO: campo para salida
+    fecha_salida    = db.Column(db.DateTime, nullable=True)
     autorizado_por  = db.Column(db.String(100))
     ip_origen       = db.Column(db.String(45))
     observaciones   = db.Column(db.Text)
+    codigo_verificacion = db.Column(db.String(64))  # ⭐ Código único de verificación
 
     alumno = db.relationship('Alumno', back_populates='ingresos')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.codigo_verificacion:
+            self.codigo_verificacion = secrets.token_hex(8)
+
     @property
     def esta_dentro(self):
-        """Verifica si el usuario aún no ha salido"""
         return self.fecha_salida is None
 
     @property
     def tipo(self):
-        """Retorna 'Entrada' o 'Salida' según corresponda"""
         return 'Salida' if self.fecha_salida else 'Entrada'
 
     @property
     def tiempo_estadia(self):
-        """Calcula el tiempo de estadía si ya salió"""
         if self.fecha_salida:
             delta = self.fecha_salida - self.fecha_ingreso
             horas = delta.total_seconds() // 3600
@@ -205,7 +292,6 @@ class RegistroIngreso(db.Model):
         return "En curso"
 
     def registrar_salida(self, autorizado_por=None):
-        """Registra la salida del alumno"""
         self.fecha_salida = datetime.utcnow()
         if autorizado_por:
             self.autorizado_por = autorizado_por
@@ -215,8 +301,54 @@ class RegistroIngreso(db.Model):
         return f'<RegistroIngreso {self.alumno.nombre_completo} - {estado}>'
 
 
+class RegistroIngresoDocente(db.Model):
+    __tablename__ = 'registros_ingreso_docente'
+
+    id              = db.Column(db.Integer, primary_key=True)
+    docente_id      = db.Column(db.Integer, db.ForeignKey('docentes.id'), nullable=False, index=True)
+    fecha_ingreso   = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    fecha_salida    = db.Column(db.DateTime, nullable=True)
+    autorizado_por  = db.Column(db.String(100))
+    ip_origen       = db.Column(db.String(45))
+    observaciones   = db.Column(db.Text)
+    codigo_verificacion = db.Column(db.String(64))
+
+    docente = db.relationship('Docente', back_populates='ingresos')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.codigo_verificacion:
+            self.codigo_verificacion = secrets.token_hex(8)
+
+    @property
+    def esta_dentro(self):
+        return self.fecha_salida is None
+
+    @property
+    def tipo(self):
+        return 'Salida' if self.fecha_salida else 'Entrada'
+
+    @property
+    def tiempo_estadia(self):
+        if self.fecha_salida:
+            delta = self.fecha_salida - self.fecha_ingreso
+            horas = delta.total_seconds() // 3600
+            minutos = (delta.total_seconds() % 3600) // 60
+            return f"{int(horas)}h {int(minutos)}m"
+        return "En curso"
+
+    def registrar_salida(self, autorizado_por=None):
+        self.fecha_salida = datetime.utcnow()
+        if autorizado_por:
+            self.autorizado_por = autorizado_por
+
+    def __repr__(self):
+        estado = "Dentro" if self.esta_dentro else "Fuera"
+        return f'<RegistroIngresoDocente {self.docente.nombre_completo} - {estado}>'
+
+
 class AuditLog(db.Model):
-    """Security audit trail — every sensitive action is logged."""
+    """Auditoría de seguridad mejorada"""
     __tablename__ = 'audit_logs'
 
     id         = db.Column(db.Integer, primary_key=True)
@@ -228,11 +360,16 @@ class AuditLog(db.Model):
     success    = db.Column(db.Boolean, default=True)
     detail     = db.Column(db.Text)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    
+    # ⭐ Campos adicionales para auditoría avanzada
+    session_id  = db.Column(db.String(64), nullable=True)
+    request_id  = db.Column(db.String(64), nullable=True)
+    severity    = db.Column(db.String(20), default='info')  # info, warning, critical
 
     user = db.relationship('User', back_populates='audit_logs')
 
     @staticmethod
-    def log(action, target=None, success=True, detail=None, user=None):
+    def log(action, target=None, success=True, detail=None, user=None, severity='info'):
         from flask import request
         from flask_login import current_user
         u = user or (current_user if current_user and current_user.is_authenticated else None)
@@ -244,6 +381,8 @@ class AuditLog(db.Model):
             user_agent=request.headers.get('User-Agent', '')[:300] if request else None,
             success=success,
             detail=detail,
+            severity=severity,
+            request_id=request.headers.get('X-Request-ID') if request else None
         )
         db.session.add(entry)
-        # commit is handled by caller's session commit
+        return entry
