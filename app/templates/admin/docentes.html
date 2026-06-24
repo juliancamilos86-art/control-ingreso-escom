@@ -34,6 +34,7 @@
             <th>Grado Militar</th>
             <th>Correo</th>
             <th>Estado</th>
+            <th>QR</th>
             <th>Acciones</th>
           </tr>
         </thead>
@@ -63,6 +64,28 @@
               <span class="badge {% if docente.estado == 'Activo' %}bg-success{% else %}bg-secondary{% endif %}">
                 {{ docente.estado }}
               </span>
+            </td>
+            <td>
+              <!-- ⭐ QR del Docente -->
+              <div class="d-flex align-items-center gap-1">
+                {% if docente.qr_code_url %}
+                  <a href="{{ docente.qr_code_url }}" target="_blank" class="btn btn-sm btn-outline-warning" title="Ver QR">
+                    <i class="bi bi-qr-code"></i>
+                  </a>
+                  <a href="{{ docente.qr_code_url }}" download="qr_docente_{{ docente.cedula }}.png" 
+                     class="btn btn-sm btn-outline-secondary" title="Descargar QR">
+                    <i class="bi bi-download"></i>
+                  </a>
+                {% else %}
+                  <form method="POST" action="{{ url_for('admin.generar_qr_docente', docente_id=docente.id) }}" 
+                        style="display:inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="Generar QR">
+                      <i class="bi bi-plus-circle"></i>
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
             </td>
             <td>
               <div class="d-flex gap-1">
