@@ -80,17 +80,17 @@ def verificar_qr():
         
         logger.info(f"📱 Payload recibido: {payload}")
         
-        # ⭐ PROCESAR PAYLOAD - Extraer ID del formato "id:token" o "id:timestamp:mac"
+        # PROCESAR PAYLOAD - Extraer ID del formato "id:token" 
         alumno_id = None
         if ':' in payload:
             parts = payload.split(':')
-            alumno_id = parts[0]  # El primer elemento es el ID
+            alumno_id = parts[0]
             logger.info(f"🔍 ID extraído del payload: {alumno_id}")
         else:
             alumno_id = payload
             logger.info(f"🔍 ID directo: {alumno_id}")
         
-        # Intentar encontrar alumno por ID (convertir a entero)
+        # Intentar encontrar alumno
         alumno = None
         try:
             alumno_id_int = int(alumno_id)
@@ -99,11 +99,10 @@ def verificar_qr():
             alumno = Alumno.query.filter_by(cedula=alumno_id).first()
         
         if alumno:
-            # Verificar que el payload sea válido (si tiene firma)
             if ':' in payload:
                 if not alumno.verify_qr_payload(payload):
                     logger.warning(f"⚠️ Payload inválido para alumno {alumno.id}")
-                    return jsonify({'error': 'QR inválido o expirado'}), 403
+                    return jsonify({'error': 'QR inválido'}), 403
             return procesar_ingreso_alumno(alumno)
         
         # Intentar encontrar docente
@@ -118,7 +117,7 @@ def verificar_qr():
             if ':' in payload:
                 if not docente.verify_qr_payload(payload):
                     logger.warning(f"⚠️ Payload inválido para docente {docente.id}")
-                    return jsonify({'error': 'QR inválido o expirado'}), 403
+                    return jsonify({'error': 'QR inválido'}), 403
             return procesar_ingreso_docente(docente)
         
         return jsonify({'error': 'Usuario no encontrado'}), 404
@@ -141,17 +140,21 @@ def procesar_ingreso_alumno(alumno):
                 'razon': 'Este alumno no está activo en el sistema'
             }), 403
         
-        # Buscar ingreso activo (sin salida)
-        ingreso_activo = RegistroIngreso.query.filter(
-            RegistroIngreso.alumno_id == alumno.id,
-            RegistroIngreso.fecha_salida.is_(None)
+        # ⭐ CORREGIDO: Buscar ingreso activo usando filter_by con None
+        ingreso_activo = RegistroIngreso.query.filter_by(
+            alumno_id=alumno.id,
+            fecha_salida=None
         ).first()
         
+        logger.info(f"🔍 Alumno {alumno.id} - Ingreso activo: {ingreso_activo is not None}")
+        
         if ingreso_activo:
-            # ⭐ REGISTRAR SALIDA
+            # REGISTRAR SALIDA
             ingreso_activo.fecha_salida = datetime.utcnow()
             ingreso_activo.autorizado_por = current_user.email
             db.session.commit()
+            
+            logger.info(f"✅ SALIDA registrada para alumno {alumno.id}")
             
             AuditLog.log('SALIDA_ALUMNO', target=f"{alumno.nombre_completo} ({alumno.cedula})", 
                         user=current_user, detail=f"Salida registrada por {current_user.email}")
@@ -174,7 +177,7 @@ def procesar_ingreso_alumno(alumno):
                 'tiempo_estadia': ingreso_activo.tiempo_estadia
             })
         else:
-            # ⭐ REGISTRAR ENTRADA
+            # REGISTRAR ENTRADA
             nuevo_ingreso = RegistroIngreso(
                 alumno_id=alumno.id,
                 fecha_ingreso=datetime.utcnow(),
@@ -183,6 +186,8 @@ def procesar_ingreso_alumno(alumno):
             )
             db.session.add(nuevo_ingreso)
             db.session.commit()
+            
+            logger.info(f"✅ ENTRADA registrada para alumno {alumno.id}")
             
             AuditLog.log('ENTRADA_ALUMNO', target=f"{alumno.nombre_completo} ({alumno.cedula})",
                         user=current_user, detail=f"Entrada registrada por {current_user.email}")
@@ -221,15 +226,20 @@ def procesar_ingreso_docente(docente):
                 'razon': 'Este docente no está activo en el sistema'
             }), 403
         
-        ingreso_activo = RegistroIngresoDocente.query.filter(
-            RegistroIngresoDocente.docente_id == docente.id,
-            RegistroIngresoDocente.fecha_salida.is_(None)
+        # ⭐ CORREGIDO: Buscar ingreso activo usando filter_by con None
+        ingreso_activo = RegistroIngresoDocente.query.filter_by(
+            docente_id=docente.id,
+            fecha_salida=None
         ).first()
+        
+        logger.info(f"🔍 Docente {docente.id} - Ingreso activo: {ingreso_activo is not None}")
         
         if ingreso_activo:
             ingreso_activo.fecha_salida = datetime.utcnow()
             ingreso_activo.autorizado_por = current_user.email
             db.session.commit()
+            
+            logger.info(f"✅ SALIDA registrada para docente {docente.id}")
             
             AuditLog.log('SALIDA_DOCENTE', target=f"{docente.nombre_completo} ({docente.cedula})",
                         user=current_user, detail=f"Salida registrada por {current_user.email}")
@@ -260,6 +270,8 @@ def procesar_ingreso_docente(docente):
             )
             db.session.add(nuevo_ingreso)
             db.session.commit()
+            
+            logger.info(f"✅ ENTRADA registrada para docente {docente.id}")
             
             AuditLog.log('ENTRADA_DOCENTE', target=f"{docente.nombre_completo} ({docente.cedula})",
                         user=current_user, detail=f"Entrada registrada por {current_user.email}")
