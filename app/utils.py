@@ -97,6 +97,46 @@ def generate_qr_code(alumno) -> str:
         return f'data:image/png;base64,{b64}'
 
 
+def generate_qr_code_docente(docente) -> str:
+    """
+    Generate a SIGNED QR (HMAC payload) for docente and upload to Cloudinary.
+    The QR cannot be forged without knowing the secret stored in DB.
+    """
+    docente.generate_qr_secret()  # ensure secret exists
+
+    payload = docente.get_qr_payload()   # "id:hmac16"
+
+    qr = qrcode.QRCode(
+        version=2,
+        error_correction=qrcode.constants.ERROR_CORRECT_H,
+        box_size=10,
+        border=4,
+    )
+    qr.add_data(payload)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color='#0d1f4e', back_color='white')
+
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+
+    try:
+        result = cloudinary.uploader.upload(
+            buf,
+            folder='control_ingreso/qrcodes_docentes',
+            public_id=f'qr_docente_{docente.id}',
+            overwrite=True,
+            resource_type='image',
+        )
+        return result['secure_url']
+    except Exception:
+        # Fallback: base64 inline
+        import base64
+        buf.seek(0)
+        b64 = base64.b64encode(buf.read()).decode()
+        return f'data:image/png;base64,{b64}'
+
+
 def sanitize(text: str, max_len: int = 200) -> str:
     """Strip HTML tags and limit length from user input."""
     if not text:
