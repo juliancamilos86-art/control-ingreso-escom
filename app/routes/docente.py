@@ -116,7 +116,7 @@ def editar():
             db.session.rollback()
             flash(f'Error: {str(e)}', 'danger')
 
-    @docente_bp.route('/generar_qr')
+@docente_bp.route('/generar_qr')
 @login_required
 def generar_qr():
     """Genera el código QR para el docente"""
