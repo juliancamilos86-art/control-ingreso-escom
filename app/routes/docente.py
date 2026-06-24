@@ -116,4 +116,23 @@ def editar():
             db.session.rollback()
             flash(f'Error: {str(e)}', 'danger')
 
+    @docente_bp.route('/generar_qr')
+@login_required
+def generar_qr():
+    """Genera el código QR para el docente"""
+    docente = Docente.query.filter_by(user_id=current_user.id).first()
+    if not docente:
+        flash('No se encontró tu perfil de docente.', 'danger')
+        return redirect(url_for('docente.perfil'))
+    
+    if not docente.qr_code_url:
+        from app.utils import generate_qr_code_docente
+        docente.qr_code_url = generate_qr_code_docente(docente)
+        db.session.commit()
+        flash('¡QR generado correctamente!', 'success')
+    else:
+        flash('Ya tienes un QR generado.', 'info')
+    
+    return redirect(url_for('docente.editar', docente_id=docente.id))
+
     return render_template('docente/editar.html', docente=docente)
