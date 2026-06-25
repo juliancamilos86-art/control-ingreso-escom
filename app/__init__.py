@@ -191,6 +191,14 @@ def create_app():
             return colombia_time.strftime('%d/%m %H:%M')
         return str(value)
 
+    # ── Filtro para agregar años a una fecha ─────────────────────────────────
+    @app.template_filter('add_years')
+    def add_years_filter(value, years=1):
+        """Agrega años a una fecha"""
+        if value is None:
+            value = datetime.now(COLOMBIA_TZ)
+        return value + timedelta(days=365 * years)
+
     # ── Contexto global para la zona horaria ─────────────────────────────────
     @app.context_processor
     def inject_colombia_time():
@@ -255,4 +263,3 @@ def _get_db_url():
 
 def _is_postgres():
     return 'postgresql' in os.environ.get('DATABASE_URL', '')
-    
