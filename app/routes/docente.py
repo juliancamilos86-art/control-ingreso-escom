@@ -2,8 +2,9 @@ from flask import Blueprint, render_template, redirect, url_for, flash, request
 from flask_login import login_required, current_user
 from app import db, limiter
 from app.models import Docente, AuditLog
-from app.utils import upload_to_cloudinary, delete_from_cloudinary, sanitize
+from app.utils import upload_to_cloudinary, delete_from_cloudinary, sanitize, generate_qr_code_docente
 from functools import wraps
+from datetime import datetime, timedelta
 
 docente_bp = Blueprint('docente', __name__)
 
@@ -25,7 +26,13 @@ def perfil():
     docente = Docente.query.filter_by(user_id=current_user.id).first()
     if not docente:
         return redirect(url_for('docente.completar_registro'))
-    return render_template('docente/perfil.html', docente=docente)
+    
+    # Calcular fecha de vencimiento (1 año desde hoy)
+    fecha_vence = datetime.now() + timedelta(days=365)
+    
+    return render_template('docente/perfil.html', 
+                           docente=docente, 
+                           fecha_vence=fecha_vence)
 
 
 @docente_bp.route('/completar-registro', methods=['GET', 'POST'])
@@ -100,7 +107,8 @@ def editar():
                 if len(new_pass) < 8:
                     flash('La contraseña debe tener mínimo 8 caracteres.', 'warning')
                     return redirect(request.url)
-                if not current_user.check_password(request.form.get('current_password', '')):
+                cur_pass = request.form.get('current_password', '')
+                if not current_user.check_password(cur_pass):
                     AuditLog.log('PASSWORD_CHANGE_FAILED', target=current_user.email, success=False)
                     db.session.commit()
                     flash('Contraseña actual incorrecta.', 'danger')
@@ -115,9 +123,13 @@ def editar():
         except Exception as e:
             db.session.rollback()
             flash(f'Error: {str(e)}', 'danger')
+    
+    return render_template('docente/editar.html', docente=docente)
 
-@docente_bp.route('/generar_qr')
+
+@docente_bp.route('/generar-qr', methods=['GET', 'POST'])
 @login_required
+@docente_required
 def generar_qr():
     """Genera el código QR para el docente"""
     docente = Docente.query.filter_by(user_id=current_user.id).first()
@@ -126,13 +138,10 @@ def generar_qr():
         return redirect(url_for('docente.perfil'))
     
     if not docente.qr_code_url:
-        from app.utils import generate_qr_code_docente
         docente.qr_code_url = generate_qr_code_docente(docente)
         db.session.commit()
-        flash('¡QR generado correctamente!', 'success')
+        flash('✅ QR generado correctamente!', 'success')
     else:
         flash('Ya tienes un QR generado.', 'info')
     
-    return redirect(url_for('docente.editar', docente_id=docente.id))
-
-    return render_template('docente/editar.html', docente=docente)
+    return redirect(url_for('docente.perfil'))
