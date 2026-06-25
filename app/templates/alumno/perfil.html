@@ -84,7 +84,7 @@
           </span>
           <small class="text-muted">
             <i class="bi bi-calendar-check me-1" style="color:#E87722"></i>
-            Vence: {{ (now_colombia + timedelta(days=365)).strftime('%b %Y') }}
+            Vence: {{ (fecha_vence or now_colombia).strftime('%b %Y') }}
           </small>
         </div>
       </div>
@@ -131,18 +131,4 @@
     </div>
   </div>
 </div>
-
-<script>
-// Actualizar la fecha de vencimiento dinámicamente
-document.addEventListener('DOMContentLoaded', function() {
-  const fechaVence = document.querySelector('.fecha-vence');
-  if (fechaVence) {
-    const hoy = new Date();
-    const vence = new Date(hoy);
-    vence.setFullYear(vence.getFullYear() + 1);
-    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    fechaVence.textContent = meses[vence.getMonth()] + ' ' + vence.getFullYear();
-  }
-});
-</script>
 {% endblock %}
