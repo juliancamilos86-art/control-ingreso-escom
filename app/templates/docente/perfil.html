@@ -12,21 +12,25 @@
 
     <!-- ID Card estilo imagen de referencia (azul para docentes) -->
     <div class="card shadow-lg mb-4" style="border-radius:16px;overflow:hidden;border:none">
-      <!-- Header navy -->
+      <!-- Header navy con logos -->
       <div class="d-flex align-items-center justify-content-between px-3 py-2"
            style="background:linear-gradient(135deg,#0d1f4e,#1a3a7a)">
-        <div class="rounded-circle d-flex align-items-center justify-content-center"
-             style="width:40px;height:40px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4)">
-          <span class="text-white fw-bold small">IU</span>
+        <div class="d-flex align-items-center gap-2">
+          <!-- Logo ESCOM -->
+          <img src="/static/logo1.jpeg" 
+               alt="ESCOM" 
+               style="height:32px; width:auto; border-radius:4px; background:rgba(255,255,255,0.15); padding:2px 4px; border:1px solid rgba(255,255,255,0.3);">
         </div>
         <div class="text-center text-white">
           <div class="fw-bold small">Control de Ingreso</div>
           <div style="font-size:.7rem;opacity:.9">Alumnos y Profesores</div>
           <div style="font-size:.65rem;opacity:.8">IU CEDOC - ESCOM</div>
         </div>
-        <div class="rounded-circle d-flex align-items-center justify-content-center"
-             style="width:40px;height:40px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4)">
-          <i class="bi bi-shield-fill text-white small"></i>
+        <div class="d-flex align-items-center gap-2">
+          <!-- Logo IU CEDOC -->
+          <img src="/static/logo2.jpeg" 
+               alt="IU CEDOC" 
+               style="height:32px; width:auto; border-radius:4px; background:rgba(255,255,255,0.15); padding:2px 4px; border:1px solid rgba(255,255,255,0.3);">
         </div>
       </div>
 
@@ -69,11 +73,20 @@
           </div>
         </div>
 
+        <!-- Footer info con fechas corregidas -->
         <div class="d-flex justify-content-between align-items-center mt-2 pt-2"
              style="border-top:1px dashed #0d1f4e">
-          <small class="text-muted">ID: DOC-{{ '%04d' % docente.id }}</small>
-          <span class="badge rounded-pill" style="background:#fff;color:#0d1f4e;border:1px solid #0d1f4e">Profesor</span>
-          <small class="text-muted">Vence: Dic 2025</small>
+          <small class="text-muted">
+            <i class="bi bi-person-badge me-1" style="color:#0d1f4e"></i>
+            ID: DOC-{{ '%04d' % docente.id }}
+          </small>
+          <span class="badge rounded-pill" style="background:#fff;color:#0d1f4e;border:1px solid #0d1f4e">
+            <i class="bi bi-mortarboard me-1"></i>Profesor
+          </span>
+          <small class="text-muted">
+            <i class="bi bi-calendar-check me-1" style="color:#0d1f4e"></i>
+            Vence: {{ (now_colombia + timedelta(days=365)).strftime('%b %Y') }}
+          </small>
         </div>
       </div>
 
@@ -86,6 +99,7 @@
         </div>
         <span class="badge rounded-pill px-3 py-1"
               style="background:{% if docente.estado == 'Activo' %}#1a6fd4{% else %}#6c757d{% endif %}">
+          <i class="bi bi-check-circle me-1"></i>
           {{ docente.estado }}
         </span>
       </div>
@@ -117,4 +131,18 @@
     </div>
   </div>
 </div>
+
+<script>
+// Actualizar la fecha de vencimiento dinámicamente
+document.addEventListener('DOMContentLoaded', function() {
+  const fechaVence = document.querySelector('.fecha-vence');
+  if (fechaVence) {
+    const hoy = new Date();
+    const vence = new Date(hoy);
+    vence.setFullYear(vence.getFullYear() + 1);
+    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    fechaVence.textContent = meses[vence.getMonth()] + ' ' + vence.getFullYear();
+  }
+});
+</script>
 {% endblock %}
