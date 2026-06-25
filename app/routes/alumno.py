@@ -4,6 +4,7 @@ from app import db, limiter
 from app.models import Alumno, AuditLog
 from app.utils import upload_to_cloudinary, delete_from_cloudinary, generate_qr_code, sanitize
 from functools import wraps
+from datetime import datetime, timedelta
 
 alumno_bp = Blueprint('alumno', __name__)
 
@@ -25,7 +26,13 @@ def perfil():
     alumno = Alumno.query.filter_by(user_id=current_user.id).first()
     if not alumno:
         return redirect(url_for('alumno.completar_registro'))
-    return render_template('alumno/perfil.html', alumno=alumno)
+    
+    # Calcular fecha de vencimiento (1 año desde hoy)
+    fecha_vence = datetime.now() + timedelta(days=365)
+    
+    return render_template('alumno/perfil.html', 
+                           alumno=alumno, 
+                           fecha_vence=fecha_vence)
 
 
 @alumno_bp.route('/completar-registro', methods=['GET', 'POST'])
